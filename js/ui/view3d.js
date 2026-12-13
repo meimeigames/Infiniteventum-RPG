@@ -1028,15 +1028,19 @@
     const sunReal = [Math.cos(ang) / sl, el / sl, 0.42 / sl];
     const day = sm(-0.12, 0.25, el);           // 0 ночь … 1 день
     const gold = sm(-0.1, 0.05, el) * (1 - sm(0.12, 0.42, el)); // золотой час
-    // тёмное фэнтези: небо низкое и серое, синевы мало, закаты — ржавые, ночи — чёрные
-    let zen = mix3([0.008, 0.01, 0.028], [0.27, 0.34, 0.46], day);
-    let hor = mix3([0.03, 0.035, 0.06], [0.6, 0.63, 0.64], day);
-    zen = mix3(zen, [0.22, 0.18, 0.3], gold * 0.6);
-    hor = mix3(hor, [0.86, 0.48, 0.3], gold * 0.8);
-    let glow = mix3([0.08, 0.08, 0.12], [0.9, 0.8, 0.62], day);
-    glow = mix3(glow, [1.1, 0.48, 0.2], gold);
+    const blue = sm(-0.3, -0.1, el) * (1 - sm(-0.05, 0.06, el));  // синий час: солнце только что ушло или вот-вот встанет
+    // тёмное фэнтези: небо низкое и серое, синевы мало, закаты — ржавые; ночь тёмная, но под луной видно дорогу
+    let zen = mix3([0.012, 0.018, 0.05], [0.27, 0.34, 0.46], day);
+    let hor = mix3([0.045, 0.058, 0.1], [0.6, 0.63, 0.64], day);
+    zen = mix3(zen, [0.07, 0.1, 0.24], blue * 0.85); hor = mix3(hor, [0.34, 0.27, 0.42], blue * 0.8);
+    zen = mix3(zen, [0.28, 0.27, 0.4], gold * 0.6);
+    hor = mix3(hor, [0.95, 0.56, 0.3], gold * 0.85);
+    let glow = mix3([0.1, 0.11, 0.17], [0.9, 0.8, 0.62], day);
+    glow = mix3(glow, [0.62, 0.34, 0.42], blue * 0.7);
+    glow = mix3(glow, [1.25, 0.58, 0.22], gold);
     let cloudLit = mix3([0.12, 0.13, 0.18], [0.84, 0.84, 0.85], day), cloudSh = mix3([0.03, 0.035, 0.06], [0.36, 0.38, 0.43], day);
-    cloudLit = mix3(cloudLit, [0.95, 0.58, 0.38], gold); cloudSh = mix3(cloudSh, [0.32, 0.24, 0.32], gold);
+    cloudLit = mix3(cloudLit, [0.55, 0.38, 0.5], blue * 0.6); cloudSh = mix3(cloudSh, [0.1, 0.1, 0.2], blue * 0.6);
+    cloudLit = mix3(cloudLit, [1.0, 0.6, 0.36], gold); cloudSh = mix3(cloudSh, [0.34, 0.24, 0.32], gold);
     const grey = mix3([0.05, 0.05, 0.065], [0.5, 0.52, 0.54], day);
     zen = mix3(zen, grey, over * 0.8); hor = mix3(hor, mix3(grey, [0.7, 0.72, 0.76], day * 0.5), over * 0.75);
     cloudLit = mix3(cloudLit, mix3(grey, [0.8, 0.8, 0.82], day), over * 0.6); cloudSh = mix3(cloudSh, mix3(grey, [0.42, 0.44, 0.48], day), over * 0.6);
@@ -1049,7 +1053,7 @@
     const sunK = s.sun.map((v, i) => v * [0.92, 0.9, 0.86][i]);
     // в золотой час небо подсвечивает всё тёплым — тени не проваливаются в черноту
     // днём небо светит и в тень: стена в тени — тёмная, но не чёрная
-    s.amb = s.amb.map((v, i) => v + gold * [0.2, 0.12, 0.13][i] * (1 - over * 0.5) + (1 - day) * [0.015, 0.02, 0.045][i] + day * [0.085, 0.09, 0.11][i] * (1 - over * 0.35));
+    s.amb = s.amb.map((v, i) => v + gold * [0.23, 0.14, 0.1][i] * (1 - over * 0.5) + blue * [0.05, 0.05, 0.11][i] * (1 - over * 0.5) + (1 - day) * [0.035, 0.05, 0.1][i] + day * [0.085, 0.09, 0.11][i] * (1 - over * 0.35));
     const out = {
       zen, hor, fog: hor, fogSun: mix3(hor, glow.map((v) => Math.min(1.1, v)), 0.55), fogD, glow,
       sunDir: [s.S[0], s.S[2], s.S[1]], sunSky: sunReal, sun: sunK, amb: s.amb.map((v) => v * 1.0),

@@ -150,10 +150,10 @@
     if (o.nightland) out.amb = out.amb.map((x, i) => x * 0.8 + [0.04, 0.05, 0.14][i]);
     out.day = day;
     if (day < 0.5) {
-      const mz = Math.max(0.35, -el), mx = -sx * 0.6;
+      const mz = 0.5 + 0.45 * Math.max(0, -el), mx = -sx * 0.6; // луна сразу встаёт высоко: низкая луна гасила всё в сумерки
       const ml = Math.hypot(mx, 0.4, mz);
       out.M = [mx / ml, 0.4 / ml, mz / ml];
-      const mk = (1 - day * 2) * (o.fullMoon ? 0.42 : 0.2) * (1 - over * 0.7);
+      const mk = (1 - day * 2) * (o.fullMoon ? 0.46 : 0.3) * (1 - over * 0.7);
       out.moon = [0.55 * mk, 0.65 * mk, 0.95 * mk];
     }
     return out;

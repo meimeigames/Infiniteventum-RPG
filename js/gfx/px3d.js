@@ -431,6 +431,7 @@ varying vec2 vP;
 uniform sampler2D uScene; uniform sampler2D uDepth; uniform float uHasD; uniform vec2 uRes; uniform float uTime; uniform vec2 uNF;
 uniform vec4 uGrade; uniform vec3 uTintC; uniform float uTemp; uniform float uPal; uniform float uQL; uniform float uDith;
 uniform vec2 uBloom; uniform float uOut; uniform float uSharp; uniform float uVig; uniform float uGrain; uniform float uScan; uniform float uCA; uniform float uCurve;
+uniform vec4 uSunP; uniform vec3 uShC;
 float bayer(vec2 p){ vec2 q = mod(floor(p), 4.0); float a = q.x + q.y*4.0;
   return (a==0.0?0.0:a==1.0?8.0:a==2.0?2.0:a==3.0?10.0:a==4.0?12.0:a==5.0?4.0:a==6.0?14.0:a==7.0?6.0:a==8.0?3.0:a==9.0?11.0:a==10.0?1.0:a==11.0?9.0:a==12.0?15.0:a==13.0?7.0:a==14.0?13.0:5.0)/16.0; }
 float h2(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
@@ -468,6 +469,23 @@ void main(){
       b += max(sc - uBloom.y, 0.0)*(i < 6 ? 1.0 : 0.6);
     }
     col += b*(uBloom.x/7.0);
+  }
+  // лучи солнца: от пикселя к солнцу считаем, сколько неба видно сквозь кроны, крыши и горы.
+  // Небо — единственное, что пишет в кадр альфу 0.95; всё твёрдое закрывает свет — так рождаются полосы.
+  if (uSunP.z > 0.001) {
+    vec2 dv = uSunP.xy - uv; float acc = 0.0, wsum = 0.0;
+    float j = bayer(gl_FragCoord.xy);
+    for (int i = 0; i < 24; i++) {
+      float t = (float(i) + j)/24.0;
+      vec2 q = uv + dv*t*0.92;
+      float w = 1.0 - t*0.55;
+      if (q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0) { float a = texture2D(uScene, q).a; acc += (a > 0.925 && a < 0.975 ? 1.0 : 0.0)*w; }
+      wsum += w;
+    }
+    float r = length(dv*vec2(uSunP.w, 1.0));
+    float fall = exp(-r*1.7);
+    float self = texture2D(uScene, uv).a; self = self > 0.925 && self < 0.975 ? 0.45 : 1.0; // по самому небу — слабее, ореол и так есть
+    col += uShC*(acc/wsum)*fall*uSunP.z*self;
   }
   // яркость, контраст, насыщенность, гамма, тёплый или холодный свет, оттенок
   col *= uGrade.x;
@@ -702,7 +720,7 @@ void main(){
     return o.ok;
   }
   // настройки картинки (их правит окно «Настройки 3D»)
-  const FX0 = { ql: 22, dith: 0.95, bri: 1, con: 1, sat: 1, gam: 1, temp: 0, tint: [1, 1, 1], pal: 0, bloom: 0.35, bth: 0.72, out: 0, sharp: 0, vig: 0.55, grain: 0, scan: 0, ca: 0, curve: 0, refl: 0.6, foam: 1 };
+  const FX0 = { ql: 22, dith: 0.95, bri: 1, con: 1, sat: 1, gam: 1, temp: 0, tint: [1, 1, 1], pal: 0, bloom: 0.35, bth: 0.72, out: 0, sharp: 0, vig: 0.55, grain: 0, scan: 0, ca: 0, curve: 0, refl: 0.6, foam: 1, rays: 0.8 };
   P3.fx = Object.assign({}, FX0);
   P3.FX0 = FX0;
   P3.postOn = () => !!(S.post && S.sc && S.sc.ok);
@@ -1162,6 +1180,25 @@ void main(){
       if (u.uTintC) gl.uniform3fv(u.uTintC, FX.tint || [1, 1, 1]);
       fv('uTemp', FX.temp); fv('uPal', FX.pal); fv('uQL', FX.ql); fv('uDith', FX.dith);
       if (u.uBloom) gl.uniform2f(u.uBloom, FX.bloom, FX.bth);
+      if (u.uSunP) {
+        // где солнце (или луна) на экране и насколько оно сильное
+        const sk2 = f.sky || {}, D = sk2.sunSky, dc = sk2.sunDisc || [0, 0, 0], rk = FX.rays == null ? 0 : FX.rays;
+        let st = 0, sx = 0, sy = 0, cc = [0, 0, 0];
+        if (rk > 0.001 && D && !sk2.indoor) {
+          const fz = D[0] * F[0] + D[1] * F[1] + D[2] * F[2];
+          const lum = dc[0] * 0.3 + dc[1] * 0.59 + dc[2] * 0.11, el = D[1];
+          if (fz > 0.05 && lum > 0.01) {
+            sx = 0.5 + 0.5 * (D[0] * R[0] + D[1] * R[1] + D[2] * R[2]) / (fz * tanH * asp);
+            sy = 0.5 + 0.5 * (D[0] * U[0] + D[1] * U[1] + D[2] * U[2]) / (fz * tanH);
+            const off = Math.max(Math.abs(sx - 0.5), Math.abs(sy - 0.5));
+            // низкое солнце даёт самые густые лучи, полуденное — едва заметные
+            st = rk * Math.min(1, lum) * (0.35 + 0.65 * (1 - Math.min(1, Math.max(0, el) * 2.2))) * Math.max(0, 1 - Math.max(0, off - 0.5) / 0.9) * Math.min(1, (fz - 0.05) * 4);
+            const m = Math.max(dc[0], dc[1], dc[2], 1e-3);
+            cc = [dc[0] / m * 0.8, dc[1] / m * 0.68, dc[2] / m * 0.5];
+          }
+        }
+        gl.uniform4f(u.uSunP, sx, sy, st, asp); if (u.uShC) gl.uniform3fv(u.uShC, cc);
+      }
       fv('uOut', FX.out); fv('uSharp', FX.sharp); fv('uVig', FX.vig); fv('uGrain', FX.grain); fv('uScan', FX.scan); fv('uCA', FX.ca); fv('uCurve', FX.curve);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.disableVertexAttribArray(L.a.aP);
