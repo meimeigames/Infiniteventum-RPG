@@ -102,6 +102,52 @@
   const PRINTOK = { SAND: [0.58, 0.4, 0.17], DUNE: [0.62, 0.43, 0.19], SNOW: [0.5, 0.58, 0.74], DRIFT: [0.5, 0.58, 0.76], BLACKSNOW: [0.1, 0.1, 0.12], MUD: [0.18, 0.13, 0.09], ASH: [0.25, 0.24, 0.24], MOONDUST: [0.45, 0.45, 0.5], SOIL: [0.3, 0.23, 0.16], FIELD: [0.32, 0.25, 0.17] };
   const ST = { w: null, key: null, foot: 0, x: 0, z: 0 };
   UI.vfxPrints = () => PRINTS;
+  // что поднимается из-под одной ноги (героя, жителя, зверя): k — сколько (крупный зверь — больше), print — оставить след
+  function footFx(m, gy, fx, fz, dx, dz, run, k0, now, a, wetNow, noPrint) {
+    const SC = E.Schools, part = SC.fx.part, TL = E.TL;
+    const tileKey = (x, z) => { const tx = Math.floor(x), tz = Math.floor(z); if (tx < 0 || tz < 0 || tx >= m.w || tz >= m.h) return null; const t = TL[m.tiles[tz * m.w + tx]]; return t ? t : null; };
+    run *= k0;
+    const t = tileKey(fx, fz), key = t && t.key, g = gy(fx, fz);
+    const outdoor = m.outdoor && t && !t.indoor;
+    const r = Math.random;
+    if (key && WET[key]) {
+      // брызги: капли вверх и в стороны, по воде кольцо
+      for (let k = 0; k < 9 * run; k++) part(fx, g + 0.05, fz, (r() - 0.5) * 1.2, 0.9 + r() * 1.1, (r() - 0.5) * 1.2, 0.5 + r() * 0.3, 0.035 + r() * 0.025, [0.78, 0.85, 0.92], { grav: 6, matte: 1, op: 0.9 });
+      for (let k = 0; k < 12; k++) { const aa = k / 12 * Math.PI * 2; part(fx + Math.cos(aa) * 0.06, g + 0.02, fz + Math.sin(aa) * 0.06, Math.cos(aa) * 0.55, 0, Math.sin(aa) * 0.55, 0.55, 0.022, [0.7, 0.78, 0.86], { grav: 0, drag: 2.5, matte: 1, op: 0.7 }); }
+    } else if (key && MUDDY[key] || (outdoor && wetNow[0] > 0.45 && key && (DUSTY[key] || key === 'GRASS'))) {
+      const col = MUDDY[key] || [0.3, 0.25, 0.18];
+      for (let k = 0; k < 5; k++) part(fx, g + 0.03, fz, (r() - 0.5) * 0.7, 0.5 + r() * 0.6, (r() - 0.5) * 0.7, 0.4 + r() * 0.2, 0.02 + r() * 0.015, col, { grav: 6, matte: 1 });
+    } else if (key && SNOWY[key]) {
+      for (let k = 0; k < 6 * run; k++) part(fx, g + 0.04, fz, (r() - 0.5) * 0.6, 0.3 + r() * 0.5, (r() - 0.5) * 0.6, 0.6 + r() * 0.4, 0.03 + r() * 0.025, SNOWY[key], { grav: 1.8, matte: 1, op: 0.9 });
+    } else if (key && DUSTY[key] && !(outdoor && wetNow[0] > 0.2)) {
+      // пыль: облачко ползёт низко, растёт и тает; на бегу — гуще
+      const n = Math.round((key === 'SAND' || key === 'DUNE' || key === 'ASH' || key === 'MOONDUST' ? 4 : 2) * run);
+      for (let k = 0; k < n; k++) part(fx + (r() - 0.5) * 0.15, g + 0.05 + r() * 0.06, fz + (r() - 0.5) * 0.15, (r() - 0.5) * 0.35 - dx * 0.1, 0.12 + r() * 0.15, (r() - 0.5) * 0.35 - dz * 0.1, 0.9 + r() * 0.7, 0.05 + r() * 0.04, DUSTY[key], { grav: -0.05, drag: 1.5, matte: 1, grow: 2.2, op: 0.55 });
+    }
+    // след остаётся там, где земля мягкая
+    let pc = key && PRINTOK[key];
+    if (!pc && outdoor && wetNow[0] > 0.45 && key && (key === 'ROAD' || key === 'GRASS')) pc = [0.22, 0.18, 0.13];
+    if (!pc && outdoor && wetNow[2] > 0.5 && key && !WET[key]) pc = [0.5, 0.58, 0.74];
+    if (pc && !noPrint) { PRINTS.push({ key: m.key, x: fx, y: g + 0.05, z: fz, a, col: pc, op: 0.9, t0: now, life: key === 'MUD' ? 240 : 120 }); if (PRINTS.length > 90) PRINTS.shift(); }
+  }
+  // жители и звери: каждый шаг — по пройденному пути; рядом с камерой и не чаще, чем надо
+  const ENT = new Map();
+  UI.vfxEntStep = function (e, x, z, moving) {
+    const SC = E.Schools, V3 = UI.V3, m = G.map;
+    if (!SC || !SC.fx || !V3 || !V3.camPos || !m || e.ghost || e.flying) return;
+    let s = ENT.get(e.id);
+    if (!s || s.key !== m.key) { s = { key: m.key, x, z, foot: 0 }; ENT.set(e.id, s); if (ENT.size > 400) ENT.clear(); return; }
+    const dx = x - s.x, dz = z - s.z, dl = Math.hypot(dx, dz);
+    if (dl > 3) { s.x = x; s.z = z; return; }
+    const big = e.big || (e.hpMax || e.hp || 0) > 60 ? 1.5 : 1;
+    if (!moving || dl < 0.75 * big) return;
+    s.x = x; s.z = z; s.foot ^= 1;
+    if (Math.abs(x - V3.camPos.x) + Math.abs(z - V3.camPos.z) > 14) return;
+    const v = V3.view || { gox: 0, goz: 0 };
+    const gy = (x, z) => (UI.Hgt && UI.Hgt.groundAt ? UI.Hgt.groundAt(v.gox + x, v.goz + z) : 0);
+    const side = s.foot ? 1 : -1, ux = dx / dl, uz = dz / dl;
+    footFx(m, gy, x - uz * 0.1 * side, z + ux * 0.1 * side, ux, uz, 0.6 * big, 1, performance.now() / 1000, Math.atan2(dz, dx) + Math.PI / 2, V3.wetOf ? V3.wetOf(m, G.S.time) : [0, 0, 0, 0], big < 1.2 && e.kind !== 'npc');
+  };
   function stepFx(now, dt, m, gy) {
     const RT = E.RT, P = G.P, SC = E.Schools, V3 = UI.V3;
     if (!RT || !P || !SC || !SC.fx || !m) return;
@@ -116,28 +162,7 @@
       const a = Math.atan2(dz, dx) + Math.PI / 2, side = ST.foot ? 1 : -1;
       ST.w = w; ST.foot ^= 1; ST.x = px; ST.z = pz;
       const fx = px + (-dz / dl) * 0.11 * side, fz = pz + (dx / dl) * 0.11 * side;
-      const t = tileKey(fx, fz), key = t && t.key, g = gy(fx, fz), run = (RT.sprint || P.sprint) ? 1.6 : 1;
-      const outdoor = m.outdoor && t && !t.indoor;
-      const r = Math.random;
-      if (key && WET[key]) {
-        // брызги: капли вверх и в стороны, по воде кольцо
-        for (let k = 0; k < 9 * run; k++) part(fx, g + 0.05, fz, (r() - 0.5) * 1.2, 0.9 + r() * 1.1, (r() - 0.5) * 1.2, 0.5 + r() * 0.3, 0.035 + r() * 0.025, [0.78, 0.85, 0.92], { grav: 6, matte: 1, op: 0.9 });
-        for (let k = 0; k < 12; k++) { const aa = k / 12 * Math.PI * 2; part(fx + Math.cos(aa) * 0.06, g + 0.02, fz + Math.sin(aa) * 0.06, Math.cos(aa) * 0.55, 0, Math.sin(aa) * 0.55, 0.55, 0.022, [0.7, 0.78, 0.86], { grav: 0, drag: 2.5, matte: 1, op: 0.7 }); }
-      } else if (key && MUDDY[key] || (outdoor && wetNow[0] > 0.45 && key && (DUSTY[key] || key === 'GRASS'))) {
-        const col = MUDDY[key] || [0.3, 0.25, 0.18];
-        for (let k = 0; k < 5; k++) part(fx, g + 0.03, fz, (r() - 0.5) * 0.7, 0.5 + r() * 0.6, (r() - 0.5) * 0.7, 0.4 + r() * 0.2, 0.02 + r() * 0.015, col, { grav: 6, matte: 1 });
-      } else if (key && SNOWY[key]) {
-        for (let k = 0; k < 6 * run; k++) part(fx, g + 0.04, fz, (r() - 0.5) * 0.6, 0.3 + r() * 0.5, (r() - 0.5) * 0.6, 0.6 + r() * 0.4, 0.03 + r() * 0.025, SNOWY[key], { grav: 1.8, matte: 1, op: 0.9 });
-      } else if (key && DUSTY[key] && !(outdoor && wetNow[0] > 0.2)) {
-        // пыль: облачко ползёт низко, растёт и тает; на бегу — гуще
-        const n = Math.round((key === 'SAND' || key === 'DUNE' || key === 'ASH' || key === 'MOONDUST' ? 4 : 2) * run);
-        for (let k = 0; k < n; k++) part(fx + (r() - 0.5) * 0.15, g + 0.05 + r() * 0.06, fz + (r() - 0.5) * 0.15, (r() - 0.5) * 0.35 - dx / dl * 0.1, 0.12 + r() * 0.15, (r() - 0.5) * 0.35 - dz / dl * 0.1, 0.9 + r() * 0.7, 0.05 + r() * 0.04, DUSTY[key], { grav: -0.05, drag: 1.5, matte: 1, grow: 2.2, op: 0.55 });
-      }
-      // след остаётся там, где земля мягкая
-      let pc = key && PRINTOK[key];
-      if (!pc && outdoor && wetNow[0] > 0.45 && key && (key === 'ROAD' || key === 'GRASS')) pc = [0.22, 0.18, 0.13];
-      if (!pc && outdoor && wetNow[2] > 0.5 && key && !WET[key]) pc = [0.5, 0.58, 0.74];
-      if (pc) { PRINTS.push({ key: m.key, x: fx, y: g + 0.05, z: fz, a, col: pc, op: 0.9, t0: now, life: key === 'MUD' ? 240 : 120 }); if (PRINTS.length > 90) PRINTS.shift(); }
+      footFx(m, gy, fx, fz, dx / dl, dz / dl, (RT.sprint || P.sprint) ? 1.6 : 1, 1, now, a, wetNow);
     }
     // капли дождя бьют о землю вокруг: только там, где над головой небо
     const PS = V3 && V3.prec;

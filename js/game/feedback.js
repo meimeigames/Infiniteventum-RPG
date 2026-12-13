@@ -20,6 +20,23 @@
   FB.showGain = showGain;
   FB.counts = counts;
 
+  // ---------- что летит от удара: у каждого существа своё ----------
+  // зверь и человек — капли крови, мертвяк — гниль и костяная крошка, скелет — только кость,
+  // каменный страж — каменная крошка и искры, растение и слизень — сок, дух — тающие клочья. Чем сильнее удар — тем больше.
+  function hitBits(e, d) {
+    const SC = E.Schools; if (!SC || !SC.fx) return;
+    const t = e.tags || [], r = Math.random, x = e.x + 0.5, z = e.y + 0.5, g = gyAt(x, z) + 0.6;
+    const n = Math.min(14, 3 + Math.round(d / 3) + (e.dead ? 6 : 0));
+    const spray = (col, k, o) => { for (let i = 0; i < k; i++) SC.fx.part(x + (r() - 0.5) * 0.2, g + r() * 0.3, z + (r() - 0.5) * 0.2, (r() - 0.5) * 1.6, 0.4 + r() * 1.2, (r() - 0.5) * 1.6, 0.5 + r() * 0.4, 0.022 + r() * 0.02, col, Object.assign({ grav: 6, matte: 1 }, o || {})); };
+    if (e.ghost || t.includes('spirit')) spray([0.7, 0.85, 0.95], n, { grav: -0.4, drag: 2, matte: 0, op: 0.6 });
+    else if (e.tpl === 'skeleton' || e.tid === 'skeleton') spray([0.85, 0.82, 0.72], n);
+    else if (t.includes('stone')) { spray([0.55, 0.53, 0.5], n); for (let i = 0; i < 4; i++) SC.fx.part(x, g + 0.2, z, (r() - 0.5) * 3, r() * 2, (r() - 0.5) * 3, 0.25, 0.02, [1.5, 1.2, 0.6], { grav: 6 }); }
+    else if (t.includes('plant') || t.includes('other')) spray([0.45, 0.68, 0.28], n);
+    else if (t.includes('undead')) { spray([0.3, 0.32, 0.2], Math.ceil(n * 0.6)); spray([0.8, 0.77, 0.66], Math.ceil(n * 0.4)); }
+    else if (t.includes('fire')) spray([1.4, 0.7, 0.25], n, { matte: 0, grav: 2 });
+    else spray([0.5, 0.06, 0.06], n);
+  }
+
   // ---------- урон над головой ----------
   const he0 = Cb.hurtEnt;
   Cb.hurtEnt = function (e, dmg, src, el) {
@@ -28,7 +45,7 @@
     try {
       if (hp0 != null && E.RT && E.RT.on) {
         const d = hp0 - Math.max(0, e.hp), P = G.P, m = G.map;
-        if (d > 0 && Math.abs(e.x - P.x) <= 16 && Math.abs(e.y - P.y) <= 16 && G.vis[e.y * m.w + e.x]) pop(e.x, e.y, (e.dead ? '✝ ' : '') + d, CSS[el] || (e.dead ? '#ffd080' : '#f4ece0'), e.dead || d >= 40);
+        if (d > 0 && Math.abs(e.x - P.x) <= 16 && Math.abs(e.y - P.y) <= 16 && G.vis[e.y * m.w + e.x]) { pop(e.x, e.y, (e.dead ? '✝ ' : '') + d, CSS[el] || (e.dead ? '#ffd080' : '#f4ece0'), e.dead || d >= 40); hitBits(e, d); }
       }
     } catch (err) { /* подсказка — не главное */ }
     return r;

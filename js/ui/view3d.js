@@ -1533,6 +1533,7 @@
       if (e.ghost || (e.kind === 'npc' && e.ai === 'wander' && e.immortal)) mode = 4;
       let c = e.c;
       if (e.kind === 'npc' && e.hostile) c = '#e07060';
+      if (UI.vfxEntStep && !nb) UI.vfxEntStep(e, ex + 0.5, ey + 0.5, moving);
       const hit = G.hitEnt === e.id && now - (G.hitEntT || 0) < 160;
       add(key, { c, f, moving, mode, hit, eid: e.id, must: near }, gox + ex + 0.5 - RO[0], goz + ey + 0.5 - RO[1], hd, K_ENT, nb ? 1 : skyKAt(e.x, e.y));
     };
