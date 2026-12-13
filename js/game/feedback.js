@@ -44,7 +44,7 @@
     showGain(before, x, y);
     if (SC && SC.fx) {
       const g = gyAt(x + 0.5, y + 0.5);
-      for (let k = 0; k < 16; k++) SC.fx.part(x + 0.5 + (Math.random() - 0.5) * 0.6, g + 0.4 + Math.random() * 0.8, y + 0.5 + (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 1.4, Math.random() * 1.2, (Math.random() - 0.5) * 1.4, 0.7 + Math.random() * 0.5, 0.07 + Math.random() * 0.05, [0.78, 0.72, 0.62], { grav: 2.5 });
+      for (let k = 0; k < 16; k++) SC.fx.part(x + 0.5 + (Math.random() - 0.5) * 0.6, g + 0.4 + Math.random() * 0.8, y + 0.5 + (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 1.4, Math.random() * 1.2, (Math.random() - 0.5) * 1.4, 0.7 + Math.random() * 0.5, 0.07 + Math.random() * 0.05, [0.62, 0.58, 0.52], { grav: 2.5, matte: 1, drag: 0.8 });
       for (let k = 0; k < 6; k++) SC.fx.part(x + 0.5, g + 0.7, y + 0.5, (Math.random() - 0.5) * 3, Math.random() * 2, (Math.random() - 0.5) * 3, 0.3, 0.03, [1.5, 1.2, 0.6], { grav: 6 });
     }
     if (!m.outdoor) {

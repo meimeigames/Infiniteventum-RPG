@@ -37,7 +37,7 @@ void main(){
   // дальняя земля уходит вниз там, где лежат подробные куски
   // а горы дальней земли вырастают постепенно, с расстоянием от подробных кусков: у дальней земли в aSky —
   // высота гор над долиной (иначе рядом с тобой в небе повисли бы склоны, которых на подробной карте нет)
-  if (aKind > 19.5) {
+  if (aKind > 19.5 && aKind < 21.9) {
     float dn = max(max(max(uNear.x - p.x, p.x - uNear.z), max(uNear.y - p.z, p.z - uNear.w)), 0.0);
     if (aKind < 20.5) p.y -= aSky * (1.0 - smoothstep(0.0, 170.0, dn));
     if (dn <= 0.0) p.y -= aKind > 21.5 ? 200.0 : 8.0;
@@ -277,6 +277,16 @@ void main(){
     if (k <= 0.0 || k*1.7 < bayer(gl_FragCoord.xy)) discard;
     c = vTint*(0.6 + 0.8*k);
     c = mix(c, vec3(1.0), smoothstep(0.5, 0.95, k)*0.55);
+  }
+  // пыль, брызги, снежная крошка, следы: не светятся сами, а освещены, как всё вокруг.
+  // В целой части vLoc.x — непрозрачность (0..8), дробная — форма; vLoc.y > 1.5 — плоский след-овал
+  if (vKind > 21.9 && vKind < 22.5) {
+    vec2 q = fract(vLoc) - 0.5;
+    float op = floor(vLoc.x)/8.0;
+    float d = vLoc.y > 1.5 ? length(q*vec2(1.0, 1.0)) : length(q);
+    float k = 1.0 - d*2.0;
+    if (k <= 0.0 || op*min(1.0, k*2.2) < bayer(gl_FragCoord.xy)*0.999 + 0.0005) discard;
+    c = grade(vTint, lightAt(vW, vec3(0.0, 1.0, 0.0), vSky, 0.0, sh));
   }
   // в альфе — что это (для отражений): вода, стены и крыши, земля
   float solid = vKind > 15.5 && vKind < 16.5 ? 0.8 : (vKind > 9.5 && vKind < 10.5) || (vKind > 12.5 && vKind < 13.5) || vKind > 21.5 || n.y < 0.6 ? 0.9 : 1.0;
