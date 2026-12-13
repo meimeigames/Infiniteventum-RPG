@@ -563,6 +563,8 @@
         case 'look': ctx.beginPath(); ctx.moveTo(1, 8); ctx.quadraticCurveTo(8, 1, 15, 8); ctx.quadraticCurveTo(8, 15, 1, 8); ctx.closePath(); ctx.stroke();
           ctx.beginPath(); ctx.arc(8, 8, 2.8, 0, Math.PI * 2); ctx.fill(); break;
         case 'drop': P([[3, 3], [13, 13]]); P([[13, 3], [3, 13]]); break;
+        case 'probe': ctx.beginPath(); ctx.arc(6.5, 6.5, 4.6, 0, Math.PI * 2); ctx.stroke(); P([[9.8, 9.8], [14.5, 14.5]]);
+          ctx.beginPath(); ctx.arc(6.5, 6.5, 1.5, 0, Math.PI * 2); ctx.fill(); break;
         default: ctx.beginPath(); ctx.arc(8, 8, 3, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
