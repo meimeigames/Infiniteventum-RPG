@@ -116,7 +116,7 @@ float bayer(vec2 p){ vec2 q = mod(floor(p), 4.0); float a = q.x + q.y*4.0;
   return (a==0.0?0.0:a==1.0?8.0:a==2.0?2.0:a==3.0?10.0:a==4.0?12.0:a==5.0?4.0:a==6.0?14.0:a==7.0?6.0:a==8.0?3.0:a==9.0?11.0:a==10.0?1.0:a==11.0?9.0:a==12.0?15.0:a==13.0?7.0:a==14.0?13.0:5.0)/16.0; }
 vec3 quant(vec3 c){ if (uQL < 1.5) return c; float b = (bayer(gl_FragCoord.xy) - 0.5)*uDith; return floor(c*uQL + 0.5 + b)/uQL; }`;
   const FS_WORLD = PREC + `
-uniform sampler2D uTex; uniform float uTS; uniform vec2 uFarTile; uniform vec3 uMoonW;
+uniform sampler2D uTex; uniform float uTS; uniform vec2 uFarTile; uniform vec3 uMoonW; uniform vec4 uWet;
 varying vec2 vLoc; varying vec2 vTile; varying vec3 vN; varying vec3 vW; varying float vSky; varying float vKind; varying vec3 vTint; varying vec4 vLS;
 ${LIGHT_FN}
 // волны: несколько бегущих навстречу гряд и мелкая рябь
@@ -128,6 +128,10 @@ vec3 waveN(vec2 p, float t, float a, float lod){ float e = 0.07, h = wh(p, t, lo
 float hw(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)))*43758.5453); }
 float vnz(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   return mix(mix(hw(i), hw(i+vec2(1.0,0.0)), f.x), mix(hw(i+vec2(0.0,1.0)), hw(i+vec2(1.0,1.0)), f.x), f.y); }
+// круги от капель: в каждой клетке своя капля со своим временем, кольцо расходится и гаснет
+float drop1(vec2 p, float t){ vec2 c = floor(p), f = fract(p) - 0.5; float h = hw(c); vec2 o = vec2(hw(c + 1.7), hw(c + 3.1)) - 0.5;
+  float ph = fract(t*0.9 + h); float d = length(f - o*0.6); return (1.0 - ph)*(1.0 - smoothstep(0.0, 0.05, abs(d - ph*0.42))); }
+float drops(vec2 p, float t){ return drop1(p*2.2, t) + drop1(p*2.2 + vec2(0.5, 0.37), t + 0.5)*0.8; }
 void main(){
   vec2 l = vLoc;
   bool water = (vKind > 0.5 && vKind < 1.5) || (vKind > 20.5 && vKind < 21.5);
@@ -161,6 +165,32 @@ void main(){
   vec3 L = lightAt(vW, n, vSky, 0.0, sh);
   vec3 c = grade(base, L);
   float glint = 0.0;
+  // погода на земле: после дождя всё темнее и блестит, в ямках лужи с небом и кругами от капель; снег ложится на всё, что смотрит вверх
+  bool surf = !water && (vKind < 0.5 || (vKind > 1.5 && vKind < 12.5) || (vKind > 19.5 && vKind < 20.5));
+  float opn = smoothstep(0.55, 0.9, vSky);
+  if (surf && uWet.z > 0.001) {
+    float up = smoothstep(0.5, 0.85, n.y);
+    float nz = vnz(vW.xz*1.7)*0.6 + vnz(vW.xz*6.3 + 2.1)*0.4;
+    float cov = smoothstep(0.62 - uWet.z*0.55, 0.7 - uWet.z*0.55, nz + up*0.25)*up*opn;
+    vec3 snow = grade(vec3(0.86, 0.89, 0.95)*(0.94 + 0.08*vnz(vW.xz*14.0)), L);
+    c = mix(c, snow, cov*min(1.0, uWet.z*1.6));
+  }
+  if (surf && uWet.x > 0.001) {
+    float wk = uWet.x*opn;
+    float up = smoothstep(0.6, 0.9, n.y);
+    c *= 1.0 - 0.26*wk;
+    vec3 v = normalize(vW - uCam);
+    float pn = vnz(vW.xz*0.33)*0.65 + vnz(vW.xz*1.4 + 3.1)*0.35;
+    float pd = smoothstep(0.7 - 0.12*wk, 0.73 - 0.12*wk, pn)*up*wk*(vKind < 0.5 ? 1.0 : 0.0);
+    if (pd > 0.001) {
+      vec3 r = reflect(v, vec3(0.0, 1.0, 0.0)); r.y = abs(r.y);
+      float fr = 0.3 + 0.6*pow(1.0 - max(-v.y, 0.0), 3.0);
+      vec3 pc = mix(c*0.55, skyCol(r)*(0.45 + 0.4*vSky), fr) + vec3(0.42, 0.46, 0.52)*drops(vW.xz, uTime)*uWet.y*0.35;
+      c = mix(c, pc, pd);
+    }
+    vec3 hs = normalize(uSunDir - v);
+    c += uSun*pow(max(dot(n, hs), 0.0), 34.0)*0.3*wk*sh*(0.3 + 0.7*up);
+  }
   if (water) {
     vec3 v = normalize(vW - uCam);
     float dist = length(vW - uCam);
@@ -174,6 +204,8 @@ void main(){
     c += vec3(0.0, 0.03, 0.04)*(1.0 - fr)*(1.0 - uNight*0.75)*vSky;
     // гребни волн чуть светлее
     c *= 0.97 + 0.07*smoothstep(0.5, 1.0, wh(vW.xz, uTime, lod));
+    // дождь: вода вся в кругах от капель
+    if (uWet.y > 0.001 && vKind < 1.5) c += vec3(0.4, 0.44, 0.5)*drops(vW.xz, uTime)*uWet.y*0.3*lod*vSky;
     // солнце: мягкое пятно и острые искры, что мигают
     float sd = max(dot(r, uSunSky), 0.0), day = clamp(uSunSky.y*5.0 + 0.15, 0.0, 1.0);
     float tw = step(0.45, hw(floor(vW.xz*9.0) + floor(uTime*7.0)));
@@ -1034,6 +1066,7 @@ void main(){
       gl.uniform3fv(L.u.uSun, sk.sun); gl.uniform3fv(L.u.uAmb, sk.amb); gl.uniform3fv(L.u.uFog, sk.fog); if (L.u.uFogSun) gl.uniform3fv(L.u.uFogSun, sk.fogSun || sk.fog);
       if (L.u.uZen) gl.uniform3fv(L.u.uZen, sk.zen); if (L.u.uHor) gl.uniform3fv(L.u.uHor, sk.hor);
       if (L.u.uMoonW) gl.uniform3fv(L.u.uMoonW, sk.moonDir || [0, -1, 0]);
+      if (L.u.uWet) { const wt = f.wet || [0, 0, 0, 0]; gl.uniform4f(L.u.uWet, wt[0], wt[1], wt[2], wt[3] || 0); }
       gl.uniform3f(L.u.uCam, ex, ey, ez); gl.uniform1f(L.u.uFogD, sk.fogD); if (L.u.uTime) gl.uniform1f(L.u.uTime, f.time); if (L.u.uNight) gl.uniform1f(L.u.uNight, sk.night);
       if (L.u.uCut) { const c = f.cut; gl.uniform4f(L.u.uCut, c ? c[0] : 0, c ? c[1] : -999, c ? c[2] : 0, c ? c[3] : 0); }
       if (L.u.uLP) gl.uniform4fv(L.u.uLP, lp);

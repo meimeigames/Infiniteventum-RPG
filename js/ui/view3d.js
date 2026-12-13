@@ -1068,6 +1068,33 @@
     return out;
   }
 
+  // ---------- влага и снег на земле: по тому, какая погода была последние часы ----------
+  // Погоду мира можно спросить за любое прошлое время, поэтому лужи и снег не хранятся в сохранении
+  // и не пропадают при загрузке: дождь три часа назад — земля ещё мокрая, снег шёл утром — лежит до тепла.
+  const WET_RAIN = { rain: 1, storm: 1.3 }, WET_SNOW = { snow: 1, blizzard: 1.4, blacksnow: 0.8 };
+  let WETC = null;
+  function wetOf(m, t) {
+    if (!m || !m.outdoor || m.dimName || m.rid == null || m.rid < 0) return [0, 0, 0, 0];
+    const key = m.rid + '|' + Math.floor(t / 5) + '|' + E.Sim.weather(m.rid, t);
+    if (WETC && WETC.key === key) return WETC.v;
+    const Sim = E.Sim, now = Sim.weather(m.rid, t);
+    let wet = 0, snow = 0, runR = 0, runS = 0;
+    const warm = !(m.region && m.region.t < 0.45);
+    for (let k = 0; k <= 24; k++) {
+      const w = k ? Sim.weather(m.rid, t - k * 30) : now, h = k * 0.5;
+      const r = WET_RAIN[w] || 0, sn = WET_SNOW[w] || 0;
+      if (r) { wet = Math.max(wet, Math.min(1, r * Math.exp(-h / 3.5))); if (runR === k) runR++; }
+      if (sn) { snow = Math.max(snow, Math.min(1, sn * Math.exp(-h / (warm ? 4 : 30)))); if (runS === k) runS++; }
+    }
+    // только начался — земля намокает и белеет не сразу
+    if (WET_RAIN[now]) wet *= Math.min(1, 0.35 + runR * 0.22);
+    if (WET_SNOW[now]) snow *= Math.min(1, 0.3 + runS * 0.15);
+    const v = [wet, WET_RAIN[now] ? Math.min(1, WET_RAIN[now]) : 0, snow, 0];
+    WETC = { key, v };
+    return v;
+  }
+  V3.wetOf = wetOf; V3.wetClear = () => { WETC = null; };
+
   // ---------- плавное время, смена погоды, молнии ----------
   function smoothTime(dt) {
     const RT = E.RT, tick = RT && RT.TICK ? U.clamp((RT.acc || 0) / RT.TICK, 0, 0.999) : 0;
@@ -1600,7 +1627,7 @@
     // своё тело: видно, когда смотришь вниз (js/ui/body_gl.js)
     const BG = FX3.body !== 0 && UI.bodyGL ? UI.bodyGL(now, { cam, moving: pmov, walked, skyK: skyKAt(P.x, P.y) }) : null;
     const frame = {
-      w: fw, h: fh, time: now / 1000, cam, sky, lights, meshes: fm, bills, dyn, wx, rain, near, hide, hideK,
+      w: fw, h: fh, time: now / 1000, cam, sky, lights, meshes: fm, bills, dyn, wx, rain, near, hide, hideK, wet: wetOf(m, sT),
       hand: HG ? HG.list : null, handDyn: HG ? HG.dyn : null, handSkyOff: HG ? HG.skyOff : 0, hand25: FX3.hand === 3,
       // своё тело и то, что стоит перед тобой в мире (блюдо, пустая посуда) — с обычной глубиной
       body: BG || (HG && HG.world && HG.world.length) ? (BG ? BG.list : []).concat(HG && HG.world ? HG.world : []) : null, bodyDyn: BG ? BG.dyn : null, bodySkyOff: BG ? BG.skyOff : 0,
