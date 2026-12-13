@@ -247,6 +247,10 @@
         if (RT.held.size && !liveGame()) RT.held.clear();
         // окно открылось — курсор в середину; мышь отпускаем, только если игра кончилась (заставка, смерть)
         if (document.pointerLockElement === cv) { if (!inGame()) document.exitPointerLock(); else if (!UI.vcur) UI.vcur = [cv.clientWidth / 2, cv.clientHeight * 0.62]; }
+        // живые экраны (главное меню, загрузка) — каждый кадр экрана, а не 7 раз в секунду:
+        // раньше плавно было, только пока водишь мышью (каждое движение давало лишний кадр)
+        const top = UI.top();
+        if (top && top.anim && !document.hidden) UI.render();
         return;
       }
       UI.vcur = null;
@@ -258,7 +262,7 @@
       const top = UI.top();
       if (!top) return;
       if (E.RT && E.RT.active()) return;
-      if (top.anim) { UI.render(); return; }
+      if (top.anim) return; // их рисует цикл кадров выше
       const now = performance.now();
       if (G.map && G.P && UI.stack.some((s) => s.name === 'game')) {
         const w = E.Gm.weather();

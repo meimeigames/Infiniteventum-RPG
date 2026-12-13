@@ -347,6 +347,8 @@
   };
   MB.next = function () { const i = cur ? (cur.i + 1 + Math.floor(Math.random() * 98)) % 100 : null; return MB.pick(i); };
   MB.current = () => (cur ? cur.b : null);
+  // цвета нынешнего фона — чтобы кнопки меню были с ним в одной гамме (js/ui/menulay.js)
+  MB.colors = () => (cur && cur.S ? cur.S.c : cur ? PAL[cur.b.p].c : null);
   function makeGrain() {
     const c = mk(128, 128), g = c.getContext('2d'), img = g.createImageData(128, 128);
     for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 22; }

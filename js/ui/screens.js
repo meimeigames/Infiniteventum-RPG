@@ -927,8 +927,40 @@
         const it = s.items();
         s.it = it;
         s.sel = U.clamp(s.sel, 0, it.length - 1);
+        const W = t.cols * t.cw, H = t.rows * t.ch;
+        const L = E.Skin.titleLayout ? E.Skin.titleLayout(W, H) : { subY: H * 0.4 };
+        const ML = E.MenuLay;
+        if (!ML) return s.drawOld(t);
+        // свободное место под логотипом и подписью; на широком экране — шире, на узком — во всю ширину
+        const R = { left: t.cw * 2, right: W - t.cw * 2, top: L.subY + t.ch * 1.6, bottom: H - t.ch * 2.2 };
+        if (W > H * 1.3) { const pad = (W - Math.max(H * 1.25, t.cw * 60)) / 2; if (pad > 0) { R.left += pad; R.right -= pad; } }
+        const o = { W, H, R, labels: it.map((x) => x.t), sel: s.sel, now: performance.now(), t0: s.t0, cw: t.cw, ch: t.ch };
+        const B = ML.place(o);
+        // мышь над кнопкой — она и выбрана (клавиатура тоже работает)
+        const mp = UI.mpx;
+        if (mp && (!s.mp0 || s.mp0[0] !== mp[0] || s.mp0[1] !== mp[1])) { s.mp0 = mp.slice(); const h = ML.hit(B, mp[0], mp[1]); if (h >= 0) s.sel = h; }
+        o.sel = s.sel;
+        // щелчок — по клеткам вокруг кнопки; какая именно — по точному положению (кнопки бывают наклонены)
+        for (const b of B) {
+          const x0 = Math.floor((b.x - b.bw / 2) / t.cw), x1 = Math.ceil((b.x + b.bw / 2) / t.cw), y0 = Math.floor((b.y - b.bh / 2) / t.ch), y1 = Math.ceil((b.y + b.bh / 2) / t.ch);
+          const ii = b.i;
+          t.hot(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0), () => { const h = UI.mpx ? ML.hit(B, UI.mpx[0], UI.mpx[1]) : -1; const k = h >= 0 ? h : ii; s.sel = k; it[k].f(); UI.render(); });
+        }
+        t.text(1, t.rows - 1, 'v1.2', '#6a6070');
+        // какой фон и какие кнопки сейчас — внизу справа; нажми, чтобы сменить и то и другое
+        if (E.MenuBg) {
+          const b = E.MenuBg.current() || E.MenuBg.pick(), lb = ML.current() || ML.pick();
+          const cap = 'фон № ' + b.id + ' · ' + b.n + '   кнопки № ' + lb.id + ' · ' + lb.n + '  ↻';
+          const cx = Math.max(6, t.cols - cap.length - 1);
+          t.text(cx, t.rows - 1, cap, '#8a8090');
+          t.hot(cx, t.rows - 1, cap.length, 1, () => { E.MenuBg.next(); ML.next(); s.t0 = performance.now() - 1500; UI.render(); });
+        }
+        t.under = (ctx, T) => E.Skin.title(ctx, T, { bx: 0, bw: 0, rows: [], now: o.now, t0: s.t0, sub: '«Мир, который никогда ничего не объясняет.»', lay: (c) => ML.draw(c, o) });
+      },
+      // прежнее меню столбиком (если модуль раскладок не загрузился)
+      drawOld(t) {
+        const it = s.it;
         let my = Math.max(Math.floor(t.rows * 0.5), Math.floor(t.rows / 2) + 1);
-        // меню — под логотипом и подписью
         if (E.Skin.titleLayout && t.ch) { const L = E.Skin.titleLayout(t.cols * t.cw, t.rows * t.ch); my = Math.max(Math.ceil(L.subY / t.ch + 2.2), Math.min(my, t.rows - it.length * 2 - 1)); }
         const bw = Math.min(t.cols - 4, Math.max(30, ...it.map((o) => o.t.length + 8)));
         const bx = Math.floor((t.cols - bw) / 2);
@@ -941,15 +973,6 @@
           const ii = i;
           t.hot(bx, y, bw, 1, () => { s.sel = ii; it[ii].f(); UI.render(); });
         });
-        t.text(1, t.rows - 1, 'v1.2', '#6a6070');
-        // какой фон сейчас — внизу справа; нажми, чтобы сменить
-        if (E.MenuBg) {
-          const b = E.MenuBg.current() || E.MenuBg.pick();
-          const cap = '№ ' + b.id + ' · ' + b.n + '  ↻';
-          const cx = t.cols - cap.length - 1;
-          t.text(cx, t.rows - 1, cap, '#8a8090');
-          t.hot(cx, t.rows - 1, cap.length, 1, () => { E.MenuBg.next(); UI.render(); });
-        }
         t.under = (ctx, T) => E.Skin.title(ctx, T, { bx, bw, rows, now: performance.now(), t0: s.t0, sub: '«Мир, который никогда ничего не объясняет.»' });
       },
       key(c) {
