@@ -1035,7 +1035,7 @@
     const HF = Gfx.HF, s = HF.sky(hs);
     const over = s.over || 0;
     // настоящая высота солнца
-    const md = ((hs.time % 1440) + 1440) % 1440, ang = (md / 1440 - 0.25) * Math.PI * 2;
+    const ang = Gfx.HF.sunAng(hs.time);
     const el = Math.sin(ang), sl = Math.hypot(Math.cos(ang), 0.42, el);
     const sunReal = [Math.cos(ang) / sl, el / sl, 0.42 / sl];
     const day = sm(-0.12, 0.25, el);           // 0 ночь … 1 день
