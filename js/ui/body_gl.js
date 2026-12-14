@@ -421,7 +421,7 @@
       if (busyO) for (const g of ['uarm.', 'farm.', 'hand.']) hide.add(GR[g + off]);
     }
     // тело → кадр: ось x модели — влево героя, z — вперёд; глаза модели — в камере, тело чуть позади
-    const s = 0.82 / (M.J.eye[1] - B_GROUND(M)), cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+    const s = (UI.eyeH || 0.82) / (M.J.eye[1] - B_GROUND(M)), cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
     const Rw = [cy, 0, sy], Fw = [sy, 0, -cy];
     const Wm = [-Rw[0] * s, 0, Fw[0] * s, 0, s, 0, -Rw[2] * s, 0, Fw[2] * s];
     // глядя вниз, голова клонится — глаза уходят вперёд, за грудь: видно живот, ноги и носки

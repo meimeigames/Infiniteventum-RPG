@@ -1449,9 +1449,12 @@
     // глаза героя (в координатах кадра)
     // походка и живое тело (js/ui/gait.js): шаг, осанка, дыхание, реакции — из состояния героя
     const GT = UI.gaitFrame && live() ? UI.gaitFrame({ now, moving: !!pmov, walked, yaw: V3.yaw, fwd: [fx, fz], ground: (dx, dz) => HGT.groundAt(gx + dx, gz + dz) }) : null;
+    // рост глаз — по народу героя: полурослик и гном смотрят снизу, великан — поверх заборов (тело в body_gl — тем же ростом)
+    const rv = Gfx.HF.RACEV && UI.RCODE ? Gfx.HF.RACEV[UI.RCODE[P.race] || 'h'] : null;
+    const EYE_H = UI.eyeH = EYE * (rv && rv.h ? rv.h : 1);
     const eye = GT
-      ? { x: gx - RO[0] + Math.cos(V3.yaw) * GT.x + fx * GT.z, y: V3.camY + EYE + GT.y + jy - (UI.swimDip ? UI.swimDip() : 0), z: gz - RO[1] + Math.sin(V3.yaw) * GT.x + fz * GT.z }
-      : { x: gx - RO[0], y: V3.camY + EYE + bob + jy - land * 0.05 - (UI.swimDip ? UI.swimDip() : 0), z: gz - RO[1] };
+      ? { x: gx - RO[0] + Math.cos(V3.yaw) * GT.x + fx * GT.z, y: V3.camY + EYE_H + GT.y + jy - (UI.swimDip ? UI.swimDip() : 0), z: gz - RO[1] + Math.sin(V3.yaw) * GT.x + fz * GT.z }
+      : { x: gx - RO[0], y: V3.camY + EYE_H + bob + jy - land * 0.05 - (UI.swimDip ? UI.swimDip() : 0), z: gz - RO[1] };
     // разговор: камера чуть приближается к собеседнику и плавно возвращается
     { const zt = UI.top() && UI.top().name === 'dialog' ? 1 : 0; V3.zoom = (V3.zoom || 0) + (zt - (V3.zoom || 0)) * Math.min(1, dt * 5); if (Math.abs(zt - V3.zoom) < 0.002) V3.zoom = zt; }
     const cam = { x: eye.x, y: eye.y, z: eye.z, yaw: V3.yaw, pitch: (V3.pitch || 0) - 0.04 + (GT ? GT.pitch : 0), roll: GT ? GT.roll : 0, fov: (FX3.fov || 69) * (1 - 0.2 * (V3.zoom || 0)) * Math.PI / 180 };
