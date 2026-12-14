@@ -229,6 +229,8 @@
   const WOOD = mat('#7a5634', 'wood', { tex: texNoise(0.12, 0.2, 10, 41) }), DWOOD = mat('#4a3018', 'wood');
   const STONE = mat('#8a8478', 'stone', { tex: stoneTex }), DSTONE = mat('#5a564e', 'stone', { tex: stoneTex });
   const METAL = mat('#9aa0a8', 'metal', { sp: 0.8 }), GOLD = mat('#e8c040', 'gold', { sp: 1, em: 0.08 });
+  // оковка оружия: латунь, светлая сталь кромок, кожа рукоятей, красная кисть, кость наконечников
+  const WBRASS = mat('#c8963c', 'gold', { sp: 0.9 }), WSTEEL = mat('#d0d8e4', 'metal', { sp: 1 }), WLEATH = mat('#6a3a1e', 'cloth'), WRED = mat('#b0302a', 'cloth');
   const flame = (P, f, x, y, z, s) => {
     const k = f % 4, out = [];
     const a = mat('#ffd060', 'fire', { em: 1.6, fl: F.NOSHADOW }), b = mat('#ff7a20', 'fire', { em: 1.3, fl: F.NOSHADOW });
@@ -638,10 +640,47 @@
       case 'hood': out.push(el(0, -S(0.03), hz + S(0.025), S(0.122), S(0.122), S(0.135), x.m), el(0, -S(0.03), hz - S(0.12), S(0.15), S(0.1), S(0.075), x.m)); break;
       case 'helm': out.push(el(0, -S(0.005), hz + S(0.04), S(0.11), S(0.115), S(0.098), METAL), disc(0, 0, hz + S(0.005), S(0.128), S(0.132), METAL), box(-S(0.012), S(0.105), hz - S(0.055), S(0.012), S(0.122), hz + S(0.05), METAL)); break;
       case 'crown': out.push(el(0, 0, hz + S(0.1), S(0.1), S(0.106), S(0.024), GOLD)); for (let q = 0; q < 5; q++) { const a = -0.9 + q * 0.45; out.push(cone(Math.sin(a) * S(0.096), Math.cos(a) * S(0.1) * 0.6, hz + S(0.105), pmin(P, S(0.022)), S(0.06), GOLD)); } out.push(sph(0, S(0.1), hz + S(0.1), pmin(P, S(0.018)), mat('#e03040', 'glow', { em: 0.6, sp: 1 }))); break;
-      case 'spear': limb(out, P, S(0.235), S(0.06), 0, S(0.235), S(0.06), S(1.6), S(0.018), S(0.016), DWOOD); out.push(cone(S(0.235), S(0.06), S(1.6), pmin(P, S(0.032)), S(0.17), METAL), el(S(0.235), S(0.06), S(1.6), S(0.03), S(0.02), S(0.012), METAL)); break;
-      case 'hammer': limb(out, P, S(0.22), S(0.05), S(0.5), S(0.26), S(0.07), S(0.95), S(0.018), S(0.018), DWOOD); out.push(box(S(0.19), S(0.03), S(0.93), S(0.34), S(0.11), S(1.02), METAL)); break;
-      case 'staff': limb(out, P, S(0.255), S(0.05), 0, S(0.255), S(0.05), S(1.52), S(0.02), S(0.018), DWOOD); out.push(sph(S(0.255), S(0.05), S(1.57), pmin(P, S(0.045)), mat(x.orb || '#a0c0ff', 'glow', { em: 1.4, fl: F.NOSHADOW }))); break;
-      case 'bow': for (let q = 0; q <= 10; q++) { const a = (q / 10 - 0.5) * 2.3; out.push(sph(-S(0.25) - Math.cos(a) * S(0.07) + S(0.07), S(0.05), S(0.8) + Math.sin(a) * S(0.36), pmin(P, S(0.016)), DWOOD)); } limb(out, P, -S(0.25), S(0.05), S(0.8) - S(0.33), -S(0.25), S(0.05), S(0.8) + S(0.33), S(0.005), S(0.005), mat('#d0c8b0', 'cloth')); break;
+      case 'spear': {
+        // копьё: древко с обмоткой у руки, латунные кольца, втулка, лист с крыльями-упорами, красная кисть
+        const X = S(0.235), Y = S(0.06);
+        limb(out, P, X, Y, 0, X, Y, S(1.5), S(0.018), S(0.016), DWOOD);
+        limb(out, P, X, Y, S(0.5), X, Y, S(0.66), S(0.021), S(0.021), WLEATH);
+        for (const z of [0.9, 1.2]) out.push(el(X, Y, S(z), S(0.022), S(0.022), pmin(P, S(0.008)), WBRASS));
+        out.push(el(X, Y, S(1.52), S(0.02), S(0.02), S(0.04), METAL));
+        for (const sd of [-1, 1]) out.push(el(X + sd * S(0.035), Y, S(1.55), S(0.03), pmin(P, S(0.008)), pmin(P, S(0.01)), METAL));
+        out.push(el(X, Y, S(1.64), S(0.034), pmin(P, S(0.01)), S(0.07), WSTEEL), cone(X, Y, S(1.68), pmin(P, S(0.028)), S(0.11), WSTEEL));
+        out.push(el(X + S(0.03), Y, S(1.47), pmin(P, S(0.014)), pmin(P, S(0.014)), S(0.045), WRED));
+        break;
+      }
+      case 'hammer': {
+        // молот: рукоять с обмоткой, тяжёлый боёк с латунными обручами, круглые торцы
+        limb(out, P, S(0.22), S(0.05), S(0.5), S(0.26), S(0.07), S(0.95), S(0.018), S(0.018), DWOOD);
+        limb(out, P, S(0.22), S(0.05), S(0.5), S(0.23), S(0.055), S(0.62), S(0.021), S(0.021), WLEATH);
+        out.push(box(S(0.19), S(0.035), S(0.93), S(0.33), S(0.105), S(1.02), METAL));
+        for (const x of [0.225, 0.295]) out.push(box(S(x - 0.008), S(0.03), S(0.925), S(x + 0.008), S(0.11), S(1.025), WBRASS));
+        for (const x of [0.18, 0.34]) out.push(el(S(x), S(0.07), S(0.975), pmin(P, S(0.012)), S(0.038), S(0.04), WSTEEL));
+        out.push(cone(S(0.26), S(0.07), S(1.02), pmin(P, S(0.018)), S(0.05), WSTEEL));
+        break;
+      }
+      case 'staff': {
+        // посох: узловатое древко, латунные кольца, три ветви держат светящийся камень
+        const X = S(0.255), Y = S(0.05), orb = mat(x.orb || '#a0c0ff', 'glow', { em: 1.4, fl: F.NOSHADOW });
+        limb(out, P, X, Y, 0, X, Y, S(1.48), S(0.02), S(0.018), DWOOD);
+        for (const [dx, z] of [[0.012, 0.3], [-0.01, 0.95], [0.01, 1.25]]) out.push(sph(X + S(dx), Y, S(z), pmin(P, S(0.026)), DWOOD));
+        for (const z of [0.75, 1.15]) out.push(el(X, Y, S(z), S(0.024), S(0.024), pmin(P, S(0.008)), WBRASS));
+        for (let q = 0; q < 3; q++) { const a = q / 3 * Math.PI * 2; limb(out, P, X, Y, S(1.48), X + Math.cos(a) * S(0.045), Y + Math.sin(a) * S(0.045), S(1.6), S(0.014), S(0.008), DWOOD); limb(out, P, X + Math.cos(a) * S(0.045), Y + Math.sin(a) * S(0.045), S(1.6), X + Math.cos(a + 0.8) * S(0.015), Y + Math.sin(a + 0.8) * S(0.015), S(1.66), S(0.008), S(0.005), DWOOD); }
+        out.push(sph(X, Y, S(1.57), pmin(P, S(0.04)), orb));
+        break;
+      }
+      case 'bow': {
+        // лук: плечи с загнутыми концами, кожаная рукоять, золотые кольца, костяные наконечники, тетива
+        const X = -S(0.25), Y = S(0.05), zc = S(0.8);
+        for (let q = 0; q <= 12; q++) { const t = q / 12 - 0.5, a = t * 2.3, rec = Math.max(0, Math.abs(t) - 0.4) * S(0.12); out.push(sph(X - Math.cos(a) * S(0.07) + S(0.07) + rec, Y, zc + Math.sin(a) * S(0.36), pmin(P, S(0.017 - Math.abs(t) * 0.008)), DWOOD)); }
+        out.push(el(X, Y, zc, S(0.022), S(0.022), S(0.05), WLEATH));
+        for (const sd of [-1, 1]) { out.push(el(X - Math.cos(1.15 * 0.55) * S(0.07) + S(0.07), Y, zc + sd * Math.sin(1.15 * 0.55) * S(0.36), S(0.02), S(0.02), pmin(P, S(0.007)), GOLD)); out.push(sph(X + S(0.012), Y, zc + sd * S(0.34), pmin(P, S(0.012)), BONE)); }
+        limb(out, P, X + S(0.01), Y, zc - S(0.33), X + S(0.01), Y, zc + S(0.33), S(0.005), S(0.005), mat('#d0c8b0', 'cloth'));
+        break;
+      }
       case 'rod': limb(out, P, S(0.21), S(0.06), S(0.55), S(0.55), S(0.12), S(1.5), S(0.016), S(0.01), DWOOD); break;
       case 'book': out.push(box(-S(0.09), S(0.1), S(0.8), S(0.09), S(0.15), S(0.94), mat('#8a2a2a', 'book')), box(-S(0.08), S(0.15), S(0.81), S(0.08), S(0.155), S(0.93), mat('#e8e0c8', 'cloth'))); break;
       case 'bag': out.push(el(S(0.21), -S(0.02), S(0.66), S(0.07), S(0.08), S(0.1), mat('#8a6a40', 'cloth', { tex: clothTex })), el(S(0.21), -S(0.02), S(0.75), S(0.04), S(0.05), S(0.02), mat('#5a4228', 'cloth'))); break;
@@ -649,9 +688,33 @@
       case 'lute': out.push(el(-S(0.02), S(0.12), S(0.8), S(0.1), S(0.045), S(0.12), mat('#a87040', 'wood', { sp: 0.4 })), sph(-S(0.02), S(0.165), S(0.8), pmin(P, S(0.025)), mat('#2a1a0e', 'dark'))); limb(out, P, S(0.05), S(0.13), S(0.88), S(0.24), S(0.13), S(1.08), S(0.016), S(0.014), DWOOD); break;
       case 'flask': out.push(el(S(0.215), S(0.06), S(0.52), S(0.04), S(0.04), S(0.05), mat('#7ad0a0', 'glass', { em: 0.6, sp: 1 })), el(S(0.215), S(0.06), S(0.58), S(0.012), S(0.012), S(0.02), mat('#8a6a40', 'wood'))); break;
       case 'bowl': out.push(el(S(0.0), S(0.3), S(0.9), S(0.075), S(0.06), S(0.03), mat('#8a6a40', 'wood'))); break;
-      case 'sword': limb(out, P, S(0.215), S(0.07), S(0.56), S(0.23), S(0.12), S(1.05), S(0.014), S(0.008), METAL); out.push(el(S(0.215), S(0.07), S(0.6), S(0.045), S(0.015), S(0.012), METAL)); break;
-      case 'club': limb(out, P, S(0.22), S(0.06), S(0.55), S(0.3), S(0.1), S(1.05), S(0.025), S(0.065), DWOOD); break;
-      case 'trident': limb(out, P, S(0.245), S(0.05), 0, S(0.245), S(0.05), S(1.5), S(0.018), S(0.016), METAL); out.push(el(S(0.245), S(0.05), S(1.5), S(0.08), S(0.015), S(0.012), METAL)); for (const dx of [-0.07, 0, 0.07]) out.push(cone(S(0.245 + dx), S(0.05), S(1.5), pmin(P, S(0.02)), S(0.15), METAL)); break;
+      case 'sword': {
+        // меч: кожаная рукоять, латунное перекрестье с шарами, широкий клинок с долом, навершие
+        const x0 = S(0.215), y0 = S(0.07), dx = S(0.015) / 0.49, dy = S(0.05) / 0.49, at = (z) => [x0 + dx * (z - S(0.56)), y0 + dy * (z - S(0.56))];
+        limb(out, P, x0 - dx * S(0.07), y0 - dy * S(0.07), S(0.49), x0, y0, S(0.6), S(0.016), S(0.016), WLEATH);
+        out.push(sph(x0 - dx * S(0.08), y0 - dy * S(0.08), S(0.48), pmin(P, S(0.022)), WBRASS));
+        const g = at(S(0.61)); out.push(el(g[0], g[1], S(0.61), S(0.06), pmin(P, S(0.014)), pmin(P, S(0.013)), WBRASS));
+        for (const sd of [-1, 1]) out.push(sph(g[0] + sd * S(0.062), g[1], S(0.613), pmin(P, S(0.014)), WBRASS));
+        for (let q = 0; q < 7; q++) { const z = S(0.64 + q * 0.058), c = at(z); out.push(el(c[0], c[1], z, S(0.024 - q * 0.0018), pmin(P, S(0.007)), S(0.034), q % 2 ? METAL : WSTEEL)); }
+        const tp = at(S(1.02)); out.push(cone(tp[0], tp[1], S(1.0), pmin(P, S(0.014)), S(0.07), WSTEEL));
+        break;
+      }
+      case 'club': {
+        // дубина: суковатое бревно, железные обручи с шипами
+        limb(out, P, S(0.22), S(0.06), S(0.55), S(0.3), S(0.1), S(1.05), S(0.025), S(0.065), DWOOD);
+        for (const t of [0.55, 0.85]) { const xx = S(0.22 + 0.08 * t), yy = S(0.06 + 0.04 * t), zz = S(0.55 + 0.5 * t), r = S(0.025 + 0.04 * t); out.push(el(xx, yy, zz, r + S(0.006), r + S(0.006), pmin(P, S(0.009)), METAL)); for (let q = 0; q < 5; q++) { const a = q / 5 * Math.PI * 2 + t * 3; out.push(cone(xx + Math.cos(a) * r, yy + Math.sin(a) * r, zz - S(0.01), pmin(P, S(0.008)), S(0.03), WSTEEL)); } }
+        out.push(sph(S(0.27), S(0.03), S(0.78), pmin(P, S(0.022)), DWOOD), sph(S(0.25), S(0.12), S(0.94), pmin(P, S(0.02)), DWOOD));
+        break;
+      }
+      case 'trident': {
+        // трезубец: тёмное древко, латунная втулка с шаром, изогнутая перекладина, зубцы с бородками
+        const X = S(0.245), Y = S(0.05);
+        limb(out, P, X, Y, 0, X, Y, S(1.48), S(0.018), S(0.016), DWOOD);
+        out.push(el(X, Y, S(1.46), S(0.022), S(0.022), S(0.03), WBRASS), sph(X, Y, S(1.5), pmin(P, S(0.022)), WBRASS));
+        for (let q = 0; q <= 6; q++) { const t = q / 6 - 0.5; out.push(sph(X + t * S(0.16), Y, S(1.52) + t * t * S(0.12), pmin(P, S(0.012)), METAL)); }
+        for (const d of [-0.08, 0, 0.08]) { out.push(cone(X + S(d), Y, S(1.52) + (d ? S(0.03) : 0), pmin(P, S(0.016)), S(d ? 0.13 : 0.17), WSTEEL)); if (d) out.push(cone(X + S(d * 0.8), Y, S(1.58), pmin(P, S(0.008)), S(0.03), WSTEEL)); }
+        break;
+      }
       case 'note': { const k = (x.f || 0) % 8; out.push(sph(S(0.15) + Math.sin(k) * 0.05, 0, S(1.55) + k * 0.03, pmin(P, S(0.035)), mat('#f0d060', 'glow', { em: 1, fl: F.NOSHADOW })), box(S(0.17) + Math.sin(k) * 0.05, -0.005, S(1.55) + k * 0.03, S(0.18) + Math.sin(k) * 0.05, 0.005, S(1.66) + k * 0.03, mat('#f0d060', 'glow', { em: 1, fl: F.NOSHADOW }))); break; }
       case 'cape': out.push(el(0, -S(0.105), S(0.8), S(0.175), S(0.05), S(0.36), x.m), el(0, -S(0.07), S(1.08), S(0.17), S(0.07), S(0.05), x.m)); break;
       case 'ring': for (let q = 0; q < 18; q++) { const a = q / 18 * Math.PI * 2; out.push(disc(Math.cos(a) * 0.33, Math.sin(a) * 0.19, 0.005, pmin(P, 0.02), pmin(P, 0.014), mat(x.c || '#f0d080', 'glow', { em: 1.1, fl: F.NOSHADOW }))); } break;
