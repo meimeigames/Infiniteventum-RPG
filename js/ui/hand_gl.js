@@ -665,7 +665,10 @@
     if (jobs.size) UI.animUntil = Math.max(UI.animUntil || 0, now + 40);
     const RT = E.RT, cam = v.cam;
     const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch || 0), sp = Math.sin(cam.pitch || 0);
-    const F = [sy * cp, sp, -cy * cp], R = [cy, 0, sy], U = [R[1] * F[2] - R[2] * F[1], R[2] * F[0] - R[0] * F[2], R[0] * F[1] - R[1] * F[0]];
+    const F = [sy * cp, sp, -cy * cp];
+    let R = [cy, 0, sy], U = [R[1] * F[2] - R[2] * F[1], R[2] * F[0] - R[0] * F[2], R[0] * F[1] - R[1] * F[0]];
+    // руки крепятся к взгляду — крен головы и у них (js/gfx/px3d.js делает то же с кадром)
+    if (cam.roll) { const cr = Math.cos(cam.roll), sr = Math.sin(cam.roll), R0 = R, U0 = U; R = [R0[0] * cr + U0[0] * sr, R0[1] * cr + U0[1] * sr, R0[2] * cr + U0[2] * sr]; U = [U0[0] * cr - R0[0] * sr, U0[1] * cr - R0[1] * sr, U0[2] * cr - R0[2] * sr]; }
     // вид → кадр
     const toW = (p) => [cam.x + R[0] * p[0] + U[0] * p[1] - F[0] * p[2], cam.y + R[1] * p[0] + U[1] * p[1] - F[1] * p[2], cam.z + R[2] * p[0] + U[2] * p[1] - F[2] * p[2]];
     const rotW = (A, mir) => {
@@ -691,7 +694,14 @@
     }
     sw0.yaw = cam.yaw; sw0.pitch = cam.pitch || 0; sw0.t = now;
     let bx, by;
-    if (v.moving) { bx = Math.sin(walked * 2.6) * 0.009; by = -Math.abs(Math.cos(walked * 2.6)) * 0.011; }
+    const GT = UI.gaitNow;
+    if (GT && E.RT && E.RT.on) {
+      // руки идут за телом (js/ui/gait.js): чуть отстают от шага, опускаются под грузом и от усталости,
+      // поднимаются со вдохом, дрожат от холода и страха, дёргаются от удара
+      const sfr = GT.ph - Math.floor(GT.ph), lag = 0.5 - 0.5 * Math.cos((sfr - 0.12) * Math.PI * 2);
+      bx = 0.007 * GT.amp * GT.side + Math.sin(t * 1.1) * 0.0014 * (1 - GT.move) + GT.shiver * Math.sin(t * 57) * 1.4;
+      by = -0.009 * GT.amp * (1 - lag) + GT.breath * 0.7 - 0.022 * GT.load - 0.012 * GT.tired + 0.01 * GT.cold - GT.land * 0.03 + GT.hit * 0.03 + GT.shiver * Math.sin(t * 63) * 1.2;
+    } else if (v.moving) { bx = Math.sin(walked * 2.6) * 0.009; by = -Math.abs(Math.cos(walked * 2.6)) * 0.011; }
     else { bx = Math.sin(t * 1.1) * 0.0018; by = Math.sin(t * 1.7) * 0.0026; }
     if (RT && RT.jv) by += clamp(-RT.jv * 0.004, -0.02, 0.02);
     // смена вещи: рука уходит вниз и поднимается с другой

@@ -999,7 +999,10 @@ void main(){
     uploadAtlases();
     const c = f.cam, sk = f.sky;
     const cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), cp = Math.cos(c.pitch || 0), sp = Math.sin(c.pitch || 0);
-    const F = [sy * cp, sp, -cy * cp], R = [cy, 0, sy], U = [R[1] * F[2] - R[2] * F[1], R[2] * F[0] - R[0] * F[2], R[0] * F[1] - R[1] * F[0]];
+    const F = [sy * cp, sp, -cy * cp];
+    let R = [cy, 0, sy], U = [R[1] * F[2] - R[2] * F[1], R[2] * F[0] - R[0] * F[2], R[0] * F[1] - R[1] * F[0]];
+    // крен головы (походка, хромота, хмель): поворот кадра вокруг взгляда
+    if (c.roll) { const cr = Math.cos(c.roll), sr = Math.sin(c.roll), R0 = R, U0 = U; R = [R0[0] * cr + U0[0] * sr, R0[1] * cr + U0[1] * sr, R0[2] * cr + U0[2] * sr]; U = [U0[0] * cr - R0[0] * sr, U0[1] * cr - R0[1] * sr, U0[2] * cr - R0[2] * sr]; }
     const tanH = Math.tan((c.fov || 1.05) / 2), asp = f.w / f.h, near = 0.06, far = f.farClip || 1400;
     const ex = c.x, ey = c.y, ez = c.z;
     const V = [R[0], U[0], -F[0], 0, R[1], U[1], -F[1], 0, R[2], U[2], -F[2], 0,

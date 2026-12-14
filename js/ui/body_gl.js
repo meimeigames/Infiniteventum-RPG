@@ -331,11 +331,14 @@
     const X = new Array(NG);
     X[GR.torso] = { R: I3, t: [0, 0, 0] };
     const a = st.amp, ph = st.ph;
-    const leg = (p) => {
-      const hip = 0.42 * a * Math.sin(p), sw = Math.max(0, Math.cos(p + 0.3));
-      return { hip, knee: a * (0.06 + 0.8 * sw * sw), ankle: 0.22 * a * Math.sin(p + 0.6) };
+    // состояние тела (js/ui/gait.js): в снегу и грязи колени выше, под грузом согнуты, больная нога ступает короче
+    const g = st.g || null, lift = g ? g.sk.lift : 1, bend = g ? 0.16 * g.load + 0.08 * g.tired + 0.1 * (g.sk.heavy || 0) * g.move : 0;
+    const leg = (p, bad) => {
+      const hk = bad && g ? 1 - 0.45 * g.hurt : 1;
+      const hip = 0.42 * a * Math.sin(p) * hk, sw = Math.max(0, Math.cos(p + 0.3));
+      return { hip: hip + bend * 0.4, knee: a * (0.06 + 0.8 * sw * sw * lift * (bad && g ? 1 - 0.5 * g.hurt : 1)) + bend, ankle: 0.22 * a * Math.sin(p + 0.6) - bend * 0.3 };
     };
-    const lL = leg(ph), lR = leg(ph + Math.PI);
+    const lL = leg(ph, false), lR = leg(ph + Math.PI, true);
     if (st.jump) for (const l of [lL, lR]) { l.hip += 0.55 * st.jump; l.knee += 1.0 * st.jump; l.ankle -= 0.3 * st.jump; }
     // пинок: замах (бедро вверх, колено согнуто) → выпрямить голень вперёд-вверх → вернуть
     if (st.kick >= 0 && st.kick < 1) {
@@ -351,7 +354,9 @@
     }
     legPose(J, 'L', lL, X); legPose(J, 'R', lR, X);
     // руки качаются против ног
-    const arm = (p) => ({ sh: -0.28 * a * Math.sin(p) + 0.04, elb: 0.18 + 0.22 * a * Math.max(0, Math.sin(-p)) });
+    // руки: устал — висят и почти не качаются; холодно — локти согнуты, предплечья у груди (обхватить себя); на льду — шире для равновесия; на бегу — согнуты
+    const swK = g ? (1 - 0.55 * g.tired) * (1 + 0.5 * g.run) : 1;
+    const arm = (p) => ({ sh: -0.28 * a * Math.sin(p) * swK + 0.04 + (g ? 0.14 * g.cold + 0.08 * g.wet + 0.2 * (g.sk.wob || 0) * g.move : 0), elb: 0.18 + 0.22 * a * Math.max(0, Math.sin(-p)) + (g ? 1.35 * g.cold + 0.5 * g.run * g.move + 0.35 * g.wet : 0) });
     const aL = arm(ph), aR = arm(ph + Math.PI);
     if (st.jump) for (const q of [aL, aR]) { q.sh += 0.3 * st.jump; q.elb += 0.3 * st.jump; }
     armPose(J, 'L', aL, X); armPose(J, 'R', aR, X);
@@ -385,6 +390,9 @@
     if (st.ex != null && dw > 1e-4) { const fx = Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), mx = cam.x - st.ex, mz = cam.z - st.ez; if (mx * fx + mz * fz < -0.3 * Math.hypot(mx, mz)) back = -1; }
     st.ex = cam.x; st.ez = cam.z;
     st.ph += back * dw / stride * Math.PI * 2;
+    // шаг тела — тот же, что у головы (js/ui/gait.js): ступня касается земли ровно тогда, когда голова опускается
+    const GT = UI.gaitNow;
+    if (GT && RT && RT.on && back > 0) st.ph = GT.ph * Math.PI + Math.PI / 2;
     const tgt = v.moving ? clamp(0.55 + sp * 0.12, 0, 1) : 0;
     st.amp += (tgt - st.amp) * (1 - Math.exp(-dt * 8));
     if (!v.moving && st.amp < 0.05) st.ph += (Math.round(st.ph / Math.PI) * Math.PI - st.ph) * Math.min(1, dt * 6);
@@ -393,7 +401,7 @@
     if (st.amp > 0.02 || kicking) UI.animUntil = Math.max(UI.animUntil || 0, now + 40);
     const jump = RT && RT.jy > 0 ? clamp(RT.jy * 3, 0, 1) : 0;
     const left = P.hand === 'L';
-    const X = poseOf(M.J, { ph: st.ph, amp: st.amp, jump, kick: kicking ? kick : -1, kickSide: left ? 'L' : 'R' });
+    const X = poseOf(M.J, { ph: st.ph, amp: st.amp, jump, kick: kicking ? kick : -1, kickSide: left ? 'L' : 'R', g: RT && RT.on ? UI.gaitNow : null });
     // для проверки: тело развёрнуто вокруг своей оси (смотреть на него спереди)
     if (UI.BODY_TURN) {
       const Rt = rotAxis([0, 1, 0], UI.BODY_TURN), Cm = [M.J.eye[0], 0, M.J.eye[2]], rc = mvec(Rt, Cm), ct = sub(Cm, rc);

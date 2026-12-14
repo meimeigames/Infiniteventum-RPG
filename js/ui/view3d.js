@@ -1447,10 +1447,14 @@
     const land = RT && RT.landed ? Math.max(0, 1 - (now - RT.landed) / 160) : 0;
     const fx = Math.sin(V3.yaw), fz = -Math.cos(V3.yaw);
     // глаза героя (в координатах кадра)
-    const eye = { x: gx - RO[0], y: V3.camY + EYE + bob + jy - land * 0.05 - (UI.swimDip ? UI.swimDip() : 0), z: gz - RO[1] };
+    // походка и живое тело (js/ui/gait.js): шаг, осанка, дыхание, реакции — из состояния героя
+    const GT = UI.gaitFrame && live() ? UI.gaitFrame({ now, moving: !!pmov, walked, yaw: V3.yaw, fwd: [fx, fz], ground: (dx, dz) => HGT.groundAt(gx + dx, gz + dz) }) : null;
+    const eye = GT
+      ? { x: gx - RO[0] + Math.cos(V3.yaw) * GT.x + fx * GT.z, y: V3.camY + EYE + GT.y + jy - (UI.swimDip ? UI.swimDip() : 0), z: gz - RO[1] + Math.sin(V3.yaw) * GT.x + fz * GT.z }
+      : { x: gx - RO[0], y: V3.camY + EYE + bob + jy - land * 0.05 - (UI.swimDip ? UI.swimDip() : 0), z: gz - RO[1] };
     // разговор: камера чуть приближается к собеседнику и плавно возвращается
     { const zt = UI.top() && UI.top().name === 'dialog' ? 1 : 0; V3.zoom = (V3.zoom || 0) + (zt - (V3.zoom || 0)) * Math.min(1, dt * 5); if (Math.abs(zt - V3.zoom) < 0.002) V3.zoom = zt; }
-    const cam = { x: eye.x, y: eye.y, z: eye.z, yaw: V3.yaw, pitch: (V3.pitch || 0) - 0.04, fov: (FX3.fov || 69) * (1 - 0.2 * (V3.zoom || 0)) * Math.PI / 180 };
+    const cam = { x: eye.x, y: eye.y, z: eye.z, yaw: V3.yaw, pitch: (V3.pitch || 0) - 0.04 + (GT ? GT.pitch : 0), roll: GT ? GT.roll : 0, fov: (FX3.fov || 69) * (1 - 0.2 * (V3.zoom || 0)) * Math.PI / 180 };
     // голова, когда ешь и пьёшь: смотрит на блюдо, кивает, запрокидывается (js/game/handheld.js)
     const worldCtx = { gox, goz, RO, groundAt: HGT.groundAt };
     if (E.Hold && E.Hold.camHook) { try { E.Hold.camHook(cam, worldCtx); } catch (e) { if (window.console) console.warn('camHook', e); } }
