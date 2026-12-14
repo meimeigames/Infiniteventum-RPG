@@ -95,7 +95,8 @@
     };
     // кусочек целиком (ягода, орех, пельмень): съеден, если выше края укуса
     B.piece = (f, mat, cy, box) => { if (B.st && cy > B.edge() - 0.02) return; push(f, mat, box); };
-    B.keep = (f, mat, box) => push(f, mat, box);
+    // посуда, ложка, палочка — не еда (у несвежей и замёрзшей еды меняется только съедобное — js/ui/armory.js)
+    B.keep = (f, mat, box) => { const n = out.length; push(f, mat, box); if (out.length > n) out[n].keep = 1; };
     B.add = push;
     return B;
   }

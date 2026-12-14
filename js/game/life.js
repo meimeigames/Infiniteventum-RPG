@@ -328,6 +328,7 @@
     const k = Math.round(it.mw * (0.25 + rnd() * 0.2));
     it.wr = Math.min(it.mw, it.wr + k);
     it.mw = Math.max(10, Math.round(it.mw * 0.95));
+    if (E.UI.markRepaired) E.UI.markRepaired(it);
     Gm.msg('Ты чинишь как умеешь: ' + lc(Items.name(it)) + '. Держится — на честном слове и ' + (mat === 'nails' ? 'гвоздях' : mat === 'hide' ? 'заплатке из кожи' : 'нитках') + '.', '#c0d0a0');
     cnt('fixed'); Gm.calc(); Gm.endTurn(15);
   };

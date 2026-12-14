@@ -56,6 +56,8 @@
       if (ev.key === 'Shift') { RT.run = true; return; }
       // F — убрать вещь из руки на пояс (или за пазуху); с пустой рукой — достать обратно
       if (ev.code === 'KeyF' && UI.is3D && UI.is3D()) { ev.preventDefault(); if (!ev.repeat && E.Belt && E.Belt.stow) { E.Belt.stow(); UI.render(); } return; }
+      // Y — осмотреть оружие (вещь) в руке: поднести к глазам и повернуть
+      if (ev.code === 'KeyY' && UI.is3D && UI.is3D() && UI.inspectHand) { ev.preventDefault(); if (!ev.repeat) { UI.inspectHand(); UI.render(); } return; }
       if (ev.code === 'Space') { ev.preventDefault(); if (!ev.repeat) RT.jump(); return; }
       // X — пинок (от первого лица; «осмотреться» остаётся на L)
       if (ev.code === 'KeyX' && UI.is3D && UI.is3D() && RT.kick) { ev.preventDefault(); if (!ev.repeat) { RT.kick(); UI.render(); } return; }

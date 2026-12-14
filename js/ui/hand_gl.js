@@ -78,6 +78,8 @@
     strap: ['hleather', 17], wrap: ['hwrap', 17], wood: ['hwood', 17], wooddark: ['hwood', 17], bone: ['hskin', 17], rag: ['hcloth', 17],
     steel: ['hsteel', 18], steeldark: ['hsteel', 18], gold: ['hsteel', 18], dawn: ['hsteel', 18], spite: ['hsteel', 18], gem: ['hplain', 18],
   };
+  // породы дерева, рог и кость у оружия из уникальных материалов (js/ui/armory.js)
+  const WOODY = new Set(['oak', 'ashwood', 'ebony', 'wyrd', 'horn', 'hemp', 'fang']);
   const PAT = { mail: ['hmail', 18], quilt: ['hquilt', 17], fur: ['hfur', 17], plate: ['hsteel', 18], cloth: ['hcloth', 17], bracer: ['hleather', 17], cuff: ['hcloth', 17], hair: ['hhair', 17] };
   const CTEX = { l: ['hleather', 17], w: ['hwood', 17], c: ['hcloth', 17], g: ['hplain', 18], p: ['hplain', 17], f: ['hfur', 17] };
   // насколько светлее брать цвет из ступеней (у металла — средняя ступень, блеск даёт свет)
@@ -89,7 +91,7 @@
     const k = em ? 1.3 / 255 : 1.08 / 255;
     // цвет в имени (еда, посуда): «c:#rrggbb/вид» — l корка, w дерево, c ткань, g блестит, p гладкое
     const cv = /^c:#[0-9a-f]{6}\/(\w)/i.exec(mat || '');
-    const tp = (pat && PAT[pat]) || MAT[mat] || (cv ? CTEX[cv[1]] : null) || ['hplain', 17];
+    const tp = (pat && PAT[pat]) || MAT[mat] || (cv ? CTEX[cv[1]] : null) || (WOODY.has(mat) ? ['hwood', 17] : H.METAL.has(mat) ? ['hsteel', 18] : null) || ['hplain', 17];
     // светящееся (кристаллы, стекло фонаря, угли) — вид 19: светится само, грани видны
     return { tint: [c[0] * k, c[1] * k, c[2] * k], tex: em ? 'hplain' : tp[0], kind: em ? 19 : tp[1] };
   }
@@ -462,7 +464,7 @@
   function itemMesh(kind, it, P) {
     if (!it || kind === 'hand' || kind === 'fist') return null;
     const opt = H.itemOpt(kind, it, P);
-    return want('i|' + kind + '|' + (it.b || '') + '|' + (opt.el || '') + '|' + (opt.liq || '') + (opt.bite != null ? '|b' + opt.bite + (opt.fk || '') : ''), () => buildItem(kind, it, P));
+    return want('i|' + kind + '|' + (it.b || '') + '|' + (opt.el || '') + '|' + (opt.liq || '') + (opt.bite != null ? '|b' + opt.bite + (opt.fk || '') : '') + (opt.vk ? '|v' + opt.vk : ''), () => buildItem(kind, it, P));
   }
   // заранее собрать сетки (стадии укуса еды), чтобы укус не мигал
   UI.handGLPrep = (list) => { const P = G.P; if (!P) return; for (const it of list || []) if (it) itemMesh(H.weaponKind(it), it, P); };
@@ -642,6 +644,8 @@
       const l = Math.hypot(ax[0], ax[1], ax[2]) || 1;
       hand = turn(arm, rotAxis([ax[0] / l * 0.45, ax[1] / l * 0.45, ax[2] / l * 0.45 + 0.9], w), wp);
     }
+    // поворот вещи вокруг её же оси (осмотр: показать одну сторону клинка, потом другую)
+    if (o.spin) { const g0 = at(hand, [0, 0, 0]), g1 = at(hand, [0, 1, 0]); hand = turn(hand, rotAxis([g1[0] - g0[0], g1[1] - g0[1], g1[2] - g0[2]], o.spin), g0); }
     return { arm, hand, smear: st.smear, wrist0 };
   }
 
@@ -830,7 +834,7 @@
         list.push({ h: FLAME, rot, off: [tipW[0], tipW[1] - sc * 0.15, tipW[2]] });
       }
       // свои эффекты вещи: искры, капли, звёзды, дымка
-      const fx = it && (H.ITEM_FX[it.b] || (kind === 'staff' && it.b !== 'quarterstaff' ? H.ITEM_FX.$staff(H.itemOpt(kind, it, P)) : null));
+      const fx = it && (H.ITEM_FX[it.b] || (kind === 'staff' && it.b !== 'quarterstaff' ? H.ITEM_FX.$staff(H.itemOpt(kind, it, P)) : null) || (it.ench && H.ITEM_FX.$ench ? H.ITEM_FX.$ench(it, kind) : null));
       if (fx) {
         sparks(fx, sl ? { A: po.hand.A, t: at(po.hand, [0, sl, 0]) } : po.hand, mirror, t, (o.k || 1) * HOLD.s);
         if (fx.lt && !(glow && glow[3] >= fx.lt[3])) glow = fx.lt;
@@ -939,7 +943,10 @@
       // ко рту: подъём (e), рывок укуса/глотка (jx, jy, jz), жевание (bob), наклон посуды (tilt), поворот «оторвать кусок» (roll)
       one(CP.it, -1, !left, Object.assign({}, base, { slot: 'o', cp: true, pos: HOLD.heldPos, d: [base.d[0] - 0.13 * e + (CP.jx || 0), base.d[1] + 0.1 * e + CP.bob * 0.012 + (CP.jy || 0), 0.07 * e + (CP.jz || 0)], wrist: CP.drink ? -(0.95 * CP.tilt + 0.2 * e) : -0.3 * e - (CP.tilt || 0) * 0.9, roll: (base.roll || 0) + (CP.roll || 0), k: scK * 0.97, yaw: base.yaw * -0.6 }));
     } else if (offShow) one(offIt || torch, swO, !left, Object.assign({}, base, { slot: 'o', pos: torch && !offIt ? HOLD.torchPos : HOLD.pos, d: [-base.d[0] * 0.6, base.d[1] * 0.6, 0], k: scK * 0.97, yaw: -base.yaw * 0.6, roll: -base.roll * 0.6 }));
-    one(P.eq.hand, swM, left, base);
+    // доставание, убирание и осмотр оружия (js/ui/armory.js — UI.weaponBeat)
+    const wb = UI.weaponBeat ? UI.weaponBeat(now, P.eq.hand, sdy) : null;
+    if (wb) { UI.animUntil = Math.max(UI.animUntil || 0, now + 40); one(wb.it, wb.it === P.eq.hand ? swM : -1, left, wb.o(base)); }
+    else one(P.eq.hand, swM, left, base);
     // свет на руке: под крышей и в подземелье неба нет
     if (UI.HAND_GL_DEBUG) UI._hgList = list.map((m) => ({ h: !!m.h, n: m.h ? m.h.n : 0, off: Array.from(m.off).map((v) => +v.toFixed(3)), r0: Array.from(m.rot).slice(0, 3).map((v) => +v.toFixed(4)) }));
     UI.handGlow = glow;

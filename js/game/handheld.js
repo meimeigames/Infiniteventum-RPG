@@ -102,7 +102,7 @@
     const d = D.items[it.b] || {};
     if (d.t === 'potion' || it.cont) return it;
     const rec = F3() && F3().recipe(it);
-    if (rec) return { b: it.b, ing: it.ing, drink: it.drink, _eat: EID.get(it) || (EID.set(it, ++eatN), eatN), _bite: stage | 0 };
+    if (rec) return { b: it.b, ing: it.ing, drink: it.drink, dv: it.dv, pot: it.pot, vs: it.vs, _eat: EID.get(it) || (EID.set(it, ++eatN), eatN), _bite: stage | 0, _fs: UI.foodState ? UI.foodState(it) : 0 };
     if (drinkish(it)) return { b: 'old_mug' };
     if (d.herb || /berr|mushroom|shroom|onion|lingon|blueb|cloudb|seaweed/.test(it.b)) return { b: 'mushrooms' };
     return { b: 'bread' };

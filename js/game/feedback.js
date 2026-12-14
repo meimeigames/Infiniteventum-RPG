@@ -27,6 +27,7 @@
     const SC = E.Schools; if (!SC || !SC.fx) return;
     const t = e.tags || [], r = Math.random, x = e.x + 0.5, z = e.y + 0.5, g = gyAt(x, z) + 0.6;
     const n = Math.min(14, 3 + Math.round(d / 3) + (e.dead ? 6 : 0));
+    if (E.UI.sfx) E.UI.sfx('hit', G.P && G.P.eq.hand, { tag: e.ghost || t.includes('spirit') ? 'spirit' : e.tpl === 'skeleton' || e.tid === 'skeleton' ? 'bone' : t.includes('stone') ? 'stone' : 'flesh' });
     const spray = (col, k, o) => { for (let i = 0; i < k; i++) SC.fx.part(x + (r() - 0.5) * 0.2, g + r() * 0.3, z + (r() - 0.5) * 0.2, (r() - 0.5) * 1.6, 0.4 + r() * 1.2, (r() - 0.5) * 1.6, 0.5 + r() * 0.4, 0.022 + r() * 0.02, col, Object.assign({ grav: 6, matte: 1 }, o || {})); };
     if (e.ghost || t.includes('spirit')) spray([0.7, 0.85, 0.95], n, { grav: -0.4, drag: 2, matte: 0, op: 0.6 });
     else if (e.tpl === 'skeleton' || e.tid === 'skeleton') spray([0.85, 0.82, 0.72], n);

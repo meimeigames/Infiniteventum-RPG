@@ -174,6 +174,11 @@
     if (it.warm) parts.push('тёплое');
     lines.push(tt + (parts.length ? ': ' + parts.join(', ') : ''));
     if (it.mat) { const m = D.materials.find((x) => x.id === it.mat); if (m) lines.push('Материал: ' + m.gen.replace(/а$|и$|ы$/, (x) => x).replace(/^/, '') ); }
+    // работа и состояние (js/ui/armory.js): видно и на самой модели в руке
+    if (it.t === 'weapon' && E.UI.itemRarity) {
+      const r = E.UI.itemRarity(it), c = E.UI.itemCond(it);
+      lines.push('Работа: ' + E.UI.RARITY[r].w + (it.mw && it.mw < 5000 ? '   Состояние: ' + E.UI.COND[c] : '') + (it.fix ? '   Чинили: ' + it.fix : ''));
+    }
     lines.push('Вес: ' + (Math.round((it.w || 0) * (it.q || 1) * 10) / 10) + (it.mw ? '   Износ: ' + Math.max(0, Math.round(100 - 100 * it.wr / it.mw)) + '%' : ''));
     if (it.hist) { lines.push(''); for (const h of it.hist) lines.push(h); }
     return lines;

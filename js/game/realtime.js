@@ -447,6 +447,7 @@
     }
     const e = G.aim;
     if (off) RT.swingOff = performance.now(); else RT.swing = performance.now();
+    if (E.UI.sfx) E.UI.sfx('swing', w);
     if (!e) { Gm.endTurn(1); return; }
     if (needAsk(e)) { E.Combat.strikePeaceful(e); return; }
     if (off) Gm.offStrike(e);

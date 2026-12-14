@@ -190,7 +190,7 @@
     const cost = broken.reduce((a, i) => a + Math.ceil((i.mw - i.wr) / i.mw * (i.v || 10) * 0.3) + 1, 0);
     if (P.gold < cost) return 'Это будет стоить ' + cost + ' ' + U.plural(cost, 'монету', 'монеты', 'монет') + '. У тебя нет столько.';
     P.gold -= cost; Gm.cnt('gold_spent', cost);
-    for (const i of broken) { i.wr = i.mw; i.brokeMsg = 0; }
+    for (const i of broken) { i.wr = i.mw; i.brokeMsg = 0; if (E.UI.markRepaired) E.UI.markRepaired(i); }
     ss.stock.iron = Math.max(0, ss.stock.iron - 1);
     Gm.calc();
     return 'Готово. ' + cost + ' ' + U.plural(cost, 'монета', 'монеты', 'монет') + '. Как новое.';

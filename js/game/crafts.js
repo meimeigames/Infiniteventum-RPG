@@ -100,7 +100,7 @@
   function repair(it) {
     if (Gm.count('iron_ingot') < 1 && Gm.count('iron_ore') < 2) { Gm.msg('Нужна крица или две руды.', '#c0a080'); return; }
     if (Gm.count('iron_ingot') >= 1) Gm.take('iron_ingot', 1); else Gm.take('iron_ore', 2);
-    it.wr = it.mw;
+    it.wr = it.mw; if (E.UI.markRepaired) E.UI.markRepaired(it);
     Gm.msg('Починено: ' + Items.name(it) + '.', '#e0d090');
     Gm.cnt('crafts'); Gm.gain('craft'); Gm.endTurn(12);
   }

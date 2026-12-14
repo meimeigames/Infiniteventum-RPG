@@ -762,7 +762,7 @@ void main(){
     return o.ok;
   }
   // настройки картинки (их правит окно «Настройки 3D»)
-  const FX0 = { ql: 22, dith: 0.95, bri: 1, con: 1, sat: 1, gam: 1, temp: 0, tint: [1, 1, 1], pal: 0, bloom: 0.35, bth: 0.72, out: 0, sharp: 0, vig: 0.55, grain: 0, scan: 0, ca: 0, curve: 0, refl: 0.6, foam: 1, rays: 0.8 };
+  const FX0 = { ql: 22, dith: 0.95, bri: 1, con: 1, sat: 1, gam: 1, temp: 0, tint: [1, 1, 1], pal: 0, bloom: 0.35, bth: 0.72, out: 0, sharp: 0, vig: 0.55, grain: 0, scan: 0, ca: 0, curve: 0, refl: 0.6, foam: 1, rays: 0.8, snd: 0.6 };
   P3.fx = Object.assign({}, FX0);
   P3.FX0 = FX0;
   P3.postOn = () => !!(S.post && S.sc && S.sc.ok);
