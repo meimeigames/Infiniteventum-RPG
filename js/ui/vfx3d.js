@@ -31,10 +31,10 @@
       const l = Math.hypot(s[0], s[1], s[2]) || 1; s = [s[0] / l * w, s[1] / l * w, s[2] / l * w];
       nq++; P3.quad(M, [a[0] - s[0], a[1] - s[1], a[2] - s[2]], [a[0] + s[0], a[1] + s[1], a[2] + s[2]], [b[0] + s[0], b[1] + s[1], b[2] + s[2]], [b[0] - s[0], b[1] - s[1], b[2] - s[2]], [2, 0], [2.999, 1], 'flame', [0, 1, 0], 1, 16, col);
     };
-    // матовые частицы (вид 22): освещены, как земля, а не светятся; в целой части loc.x — непрозрачность
+    // матовые частицы (вид 23): освещены, как земля, а не светятся; в целой части loc.x — непрозрачность
     const opN = (op) => Math.max(0, Math.min(8, Math.round(op * 8)));
-    const msprite = (x, y, z, s0, col, op) => { const n = opN(op); if (s0 <= 0.004 || !n) return; const s = s0 * 1.35; nq++; P3.quad(M, [x - R[0] * s, y - s, z - R[2] * s], [x + R[0] * s, y - s, z + R[2] * s], [x + R[0] * s, y + s, z + R[2] * s], [x - R[0] * s, y + s, z - R[2] * s], [n, 0], [n + 0.999, 1], 'flame', [0, 0, 1], 1, 22, col); };
-    const mflat = (x, y, z, sx, sz, a, col, op) => { const n = opN(op); if (!n) return; const c = Math.cos(a), si = Math.sin(a); const P = (u, v) => [x + u * c - v * si, y, z + u * si + v * c]; nq++; P3.quad(M, P(-sx, sz), P(sx, sz), P(sx, -sz), P(-sx, -sz), [n, 2], [n + 0.999, 2.999], 'flame', [0, 1, 0], 1, 22, col); };
+    const msprite = (x, y, z, s0, col, op) => { const n = opN(op); if (s0 <= 0.004 || !n) return; const s = s0 * 1.35; nq++; P3.quad(M, [x - R[0] * s, y - s, z - R[2] * s], [x + R[0] * s, y - s, z + R[2] * s], [x + R[0] * s, y + s, z + R[2] * s], [x - R[0] * s, y + s, z - R[2] * s], [n, 0], [n + 0.999, 1], 'flame', [0, 0, 1], 1, 23, col); };
+    const mflat = (x, y, z, sx, sz, a, col, op) => { const n = opN(op); if (!n) return; const c = Math.cos(a), si = Math.sin(a); const P = (u, v) => [x + u * c - v * si, y, z + u * si + v * c]; nq++; P3.quad(M, P(-sx, sz), P(sx, sz), P(sx, -sz), P(-sx, -sz), [n, 2], [n + 0.999, 2.999], 'flame', [0, 1, 0], 1, 23, col); };
     stepFx(now, dt, m, gy);
     const light = (x, y, z, col, r, i) => { if (lights.length < 40) lights.unshift({ x: ox + x, y, z: oz + z, r, col, i }); };
     // ---------- частицы и прочее ----------
@@ -87,6 +87,32 @@
       const f = PRINTS[i], k = (now - f.t0) / f.life;
       if (k >= 1 || f.key !== m.key) { PRINTS.splice(i, 1); continue; }
       mflat(f.x, f.y, f.z, 0.07, 0.12, f.a, f.col, f.op * (1 - k * k));
+    }
+    // светлячки тёплой ночью: над травой лениво плывут и мигают тёплые точки (как в летнюю ночь у моря).
+    // Стоят по клеткам мира, а не возле героя: идёшь — проходишь сквозь их рой
+    const Time = E.Time;
+    if (m.outdoor && !m.dimName && Time && G.S) {
+      const tt = G.S.time, hr = (tt % 1440) / 60, se = Time.season(tt);
+      const w = E.Sim && E.Sim.weather && m.rid != null ? E.Sim.weather(m.rid, tt) : 'clear';
+      const nk = hr >= 21 || hr < 4 ? 1 : hr >= 20 ? hr - 20 : hr < 5 ? 5 - hr : 0;
+      const cool = m.region && m.region.t < 0.35;
+      const dens = (se === 1 ? 0.14 : se === 0 || se === 2 ? 0.05 : 0) * nk * (w === 'clear' || w === 'cloudy' ? 1 : 0) * (cool ? 0 : 1);
+      if (dens > 0.002) {
+        const cx = Math.floor(cam.x), cz = Math.floor(cam.z);
+        const hc = (x, z) => { let h = (x * 374761393 + z * 668265263 + 977) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+        let lit = 0;
+        for (let dz = -10; dz <= 10; dz++) for (let dx = -10; dx <= 10; dx++) {
+          const X = cx + dx, Z = cz + dz, h = hc(X, Z);
+          if (h > dens) continue;
+          const ph = h / dens * 97;
+          const x = X + 0.5 + Math.sin(now * 0.37 + ph) * 0.45, z = Z + 0.5 + Math.cos(now * 0.29 + ph * 1.3) * 0.45;
+          const y = gy(x, z) + 0.3 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.5 + ph * 2));
+          const bl = Math.sin(now * 1.6 + ph * 5);
+          if (bl < 0.15) continue;
+          sprite(x, y, z, 0.032, [1.6 * bl, 1.5 * bl, 0.45 * bl]);
+          if (bl > 0.85 && lit < 4 && dx * dx + dz * dz < 30) { lit++; light(x, y, z, [0.9, 0.95, 0.4], 1.6, 0.35 * bl); }
+        }
+      }
     }
     if (!nq) return null;
     H = P3.upload(M);

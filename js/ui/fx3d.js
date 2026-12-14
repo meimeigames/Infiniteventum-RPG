@@ -52,7 +52,8 @@
   ];
   const BASE = Object.assign({ pix: 0, smooth: 0, fog: 1, light: 1, lightR: 1, shadows: 1, fov: 69, dist: 1, bob: 1, hand: 1, body: 1, grass: 1, icons: 1 }, P3 ? P3.FX0 : {});
   const PRESETS = [
-    ['Ночная долина', { ql: 0, dith: 0, temp: -0.35, sat: 0.85, con: 1.12, bri: 0.9, vig: 0.65, bloom: 0.45, bth: 0.65 }],
+    // сочные краски живописного пиксель-арта: синие тени, тёплые огни, мягкое свечение окон и фонарей
+    ['Сказочный мир', { ql: 0, dith: 0, temp: 0.05, sat: 1.1, con: 1.05, bri: 1.02, vig: 0.28, bloom: 0.62, bth: 0.6 }],
     ['Мрачная гравюра', {}],
     ['Чистые пиксели', { ql: 0, dith: 0, bloom: 0.2, vig: 0.3 }],
     ['Высокая чёткость', { pix: 1, ql: 0, dith: 0, sharp: 0.3, bloom: 0.3, vig: 0.35 }],
@@ -70,14 +71,22 @@
     ['Кровавая луна', { pal: 9, vig: 0.9, grain: 0.2, bloom: 0.5 }],
     ['Закат', { pal: 10, bloom: 0.6 }],
     ['Яркий день', { bri: 1.12, sat: 1.3, con: 1.08, temp: 0.2, vig: 0.25, fog: 0.6 }],
+    // прежний набор по умолчанию: холодный и приглушённый
+    ['Ночная долина', { ql: 0, dith: 0, temp: -0.35, sat: 0.85, con: 1.12, bri: 0.9, vig: 0.65, bloom: 0.45, bth: 0.65 }],
   ];
+  // старый набор по умолчанию (до «Сказочного мира»): что игрок сам не крутил, переходит на новый вид
+  const OLD0 = { ql: 0, dith: 0, temp: -0.35, sat: 0.85, con: 1.12, bri: 0.9, vig: 0.65, bloom: 0.45, bth: 0.65 };
   const FX = UI.FX3 = Object.assign({}, BASE, PRESETS[0][1], { preset: 0 });
   try {
     const o = JSON.parse(localStorage.getItem(KEY) || 'null');
     // 3D снова по умолчанию от первого лица: старые настройки переводятся один раз
-    if (o) { delete o.cam; delete o.adist; delete o.aang; delete o.asz; delete o.aset; delete o.amono; delete o.again; delete o.abg; Object.assign(FX, o); }
+    if (o) {
+      delete o.cam; delete o.adist; delete o.aang; delete o.asz; delete o.aset; delete o.amono; delete o.again; delete o.abg;
+      if (!o.look2) { if ((o.preset | 0) === 0) for (const k in OLD0) if (o[k] === OLD0[k]) delete o[k]; o.look2 = 1; }
+      Object.assign(FX, o);
+    }
   } catch (e) { /* по умолчанию */ }
-  FX.v = 3;
+  FX.v = 3; FX.look2 = 1;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(FX)); } catch (e) { /* не страшно */ } };
   // передать в шейдеры
   UI.fx3Apply = function () {
