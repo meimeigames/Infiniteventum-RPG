@@ -89,6 +89,13 @@
   const lift = (prims, dz) => prims.map((p) => (p.t === 'b' ? Object.assign({}, p, { z0: p.z0 + dz, z1: p.z1 + dz }) : p.t === 'c' || p.t === 'y' ? Object.assign({}, p, { z0: p.z0 + dz }, p.t === 'y' ? { z1: p.z1 + dz } : {}) : Object.assign({}, p, { z: p.z + dz })));
   const colOf = (o, def) => (o.c && /^#[0-9a-f]{6}$/i.test(o.c) ? o.c : def);
 
+  // наклон корпуса вбок: всё выше пояса z0 сдвигается по x пропорционально высоте (ноги стоят на месте)
+  const lean = (prims, k, z0) => prims.map((p) => {
+    const zc = p.t === 'b' || p.t === 'y' ? (p.z0 + p.z1) / 2 : p.t === 'c' ? p.z0 : p.z;
+    if (zc <= z0) return p;
+    const d = (zc - z0) * k;
+    return p.t === 'b' ? Object.assign({}, p, { x0: p.x0 + d, x1: p.x1 + d }) : Object.assign({}, p, { x: p.x + d });
+  });
   // ---------- особые режимы: удар, призрак, отражение ----------
   function wrap(key, prims, o) {
     if (!o) return { key, prims };
@@ -398,11 +405,39 @@
   // Фигура человека (рост около 1.35 клетки при s = 1). o: { cloth, pants, sleeve, skin, head, hair, boots, belt, eyes,
   // frame, moving, armsFwd, robe, hunch, bulky, long, beard }. Смотрит на зрителя (на юг).
   const HZ = 1.235;
+  // руки по состоянию тела: [локоть, запястье] или null (обычный шаг/поза). sd: −1 левая, +1 правая.
+  function bodyArm(B, sd, idle, alt, o, hy, S, bk) {
+    const L = sd < 0, R = sd > 0;
+    // мёрзнет: обхватил себя — кисти на плечах крест-накрест
+    if (B === 'c') return [[sd * S(0.19) * bk, hy + S(0.13), S(0.9)], [-sd * S(0.1) * bk, hy + S(0.15), S(0.985 + (R ? 0.02 : 0))]];
+    // ранен: левая рука прижата к правому боку
+    if (B === 'h' && L) return [[-S(0.21) * bk, hy + S(0.07), S(0.86)], [S(0.03) * bk, hy + S(0.13), S(0.83)]];
+    // дождь без капюшона: правая ладонь козырьком над глазами
+    if (B === 'r' && R && !o.hooded) return [[S(0.22) * bk, hy + S(0.12), S(1.13)], [S(0.07) * bk, hy + S(0.16), S(1.33)]];
+    if (B === 'r' && L && o.hooded) return [[-S(0.2) * bk, hy + S(0.1), S(0.88)], [-S(0.08) * bk, hy + S(0.15), S(0.94)]]; // придерживает плащ
+    // жара (стоя): обмахивается правой ладонью — туда-сюда
+    if (B === 'x' && R && idle) return [[S(0.25) * bk, hy + S(0.08), S(0.98)], [S(alt ? 0.16 : 0.1) * bk, hy + S(0.17), S(1.19 + (alt ? 0.02 : 0))]];
+    // страх (стоя): руки перед собой, ладонями вперёд
+    if (B === 'f' && idle) return [[sd * S(0.2) * bk, hy + S(0.14), S(0.93)], [sd * S(0.09) * bk, hy + S(0.25), S(1.1)]];
+    // разговор: правая рука с раскрытой ладонью, на другом кадре — обе руки разведены
+    if (B === 'g' && idle) {
+      if (alt) return [[sd * S(0.23) * bk, hy + S(0.09), S(0.87)], [sd * S(0.23) * bk, hy + S(0.27), S(0.9)]];
+      if (R) return [[S(0.23) * bk, hy + S(0.1), S(0.87)], [S(0.19) * bk, hy + S(0.3), S(0.96)]];
+    }
+    // навеселе (стоя): одна рука ищет опору сбоку, другая — с кружкой у груди
+    if (B === 'd' && idle) return R ? [[S(0.3) * bk, hy + S(0.03), S(0.83)], [S(0.36) * bk, hy + S(0.06), S(0.66)]] : [[-S(0.21) * bk, hy + S(0.12), S(0.85)], [-S(0.12) * bk, hy + S(0.2), S(0.95)]];
+    return null;
+  }
   function human(o, P, s) {
     s = s || 1;
     const out = [], S = (v) => v * s;
     const ph = (o.frame || 0) % 4, walk = o.moving ? Math.sin(ph * Math.PI / 2) : 0;
-    const hunch = (o.hunch || 0) * s, bk = o.bulky || 1;
+    // состояние тела (js/ui/npcbody.js): ранен, мёрзнет, под дождём, жара, навеселе, устал, страх, разговор
+    const B = o.body || '', idle = !o.moving, alt = (o.frame || 0) % 2;
+    const hunch = ((o.hunch || 0) + (B === 'c' ? 0.035 : B === 'r' ? 0.04 : B === 't' ? 0.065 : B === 'h' ? 0.03 : B === 'f' && !idle ? 0.06 : 0)) * s, bk = o.bulky || 1;
+    // размах шагов: хромой бережёт правую ногу, усталый волочит, в страхе — бежит
+    const legK = (sd) => (B === 'h' && sd > 0 ? 0.45 : B === 't' ? 0.75 : B === 'f' ? 1.3 : B === 'c' ? 0.8 : 1);
+    const armK = B === 't' ? 0.45 : B === 'f' ? 1.6 : B === 'd' ? 1.35 : B === 'r' ? 0.7 : B === 'h' ? 0.7 : 1;
     const cloth = o.cloth, pants = o.pants || cloth, sleeve = o.sleeve || cloth, skin = o.skin, boots = o.boots || LEATHER;
     // ноги или подол
     if (o.robe) {
@@ -412,8 +447,10 @@
     } else {
       const hipK = (o.fig && o.fig.hips) || 1, legU = o.legSkin || pants, legL = o.legLow || pants;
       for (const sd of [-1, 1]) {
-        const sw = walk * sd * 0.12;
-        const hip = [sd * S(0.075) * bk * hipK, 0, S(0.66)], knee = [sd * S(0.074) * bk, S(sw * 0.55 + 0.015), S(0.37)], ank = [sd * S(0.067) * bk, S(sw), S(0.08)];
+        const sw = walk * sd * 0.12 * legK(sd);
+        // навеселе — ноги шире для равновесия; хромой стоит, перенеся вес на здоровую ногу (больная — чуть вперёд, колено прямое)
+        const wide = B === 'd' ? 1.35 : 1, sore = B === 'h' && sd > 0 && idle ? 0.035 : 0;
+        const hip = [sd * S(0.075) * bk * hipK, 0, S(0.66)], knee = [sd * S(0.074) * bk * (1 + (wide - 1) * 0.5), S(sw * 0.55 + 0.015 + sore * 0.5 - (B === 'h' && sd > 0 ? 0.012 : 0)), S(0.37)], ank = [sd * S(0.067) * bk * wide, S(sw + sore), S(0.08)];
         limb(out, P, hip[0], hip[1], hip[2], knee[0], knee[1], knee[2], S(0.068) * bk * hipK, S(0.05) * bk, o.legSkin ? legU : pants);
         limb(out, P, knee[0], knee[1], knee[2], ank[0], ank[1], S(0.22), S(0.05) * bk, S(0.044) * bk, legL);
         limb(out, P, ank[0], ank[1], S(0.24), ank[0], ank[1], ank[2], S(0.048) * bk, S(0.042) * bk, boots);
@@ -450,22 +487,31 @@
     // руки: плечо — локоть — запястье, кисть
     const upper = o.bareArms ? skin : sleeve, lower = o.bareArms || o.rolled ? skin : sleeve;
     for (const sd of [-1, 1]) {
-      const fw = o.armsFwd ? 1 : 0, sw = -walk * sd * 0.11;
-      const onHip = o.pose === 'hip' && sd > 0 && !o.moving, cross = o.pose === 'cross' && !o.moving, wave = o.pose === 'wave' && sd > 0 && !o.moving;
-      const sh = [sd * S(0.175) * bk * shK, hy, S(1.035)];
+      const fw = o.armsFwd && !B ? 1 : 0, sw = -walk * sd * 0.11 * armK;
+      const onHip = !B && o.pose === 'hip' && sd > 0 && !o.moving, cross = !B && o.pose === 'cross' && !o.moving, wave = !B && o.pose === 'wave' && sd > 0 && !o.moving;
+      // мёрзнет — плечи подняты к ушам
+      const sh = [sd * S(0.175) * bk * shK * (B === 'c' ? 0.94 : 1), hy, S(1.035 + (B === 'c' ? 0.02 : B === 't' ? -0.012 : 0))];
       let elb = fw ? [sd * S(0.19) * bk, hy + S(0.16), S(0.95)] : [sd * S(0.222) * bk, hy + S(sw * 0.55), S(0.81)];
       let wr = fw ? [sd * S(0.15) * bk, hy + S(0.36), S(0.93)] : [sd * S(0.235) * bk, hy + S(sw + 0.035), S(0.6)];
       if (onHip) { elb = [sd * S(0.29) * bk, hy - S(0.02), S(0.86)]; wr = [sd * S(0.17) * bk, hy + S(0.03), S(0.74)]; }
       if (cross) { elb = [sd * S(0.2) * bk, hy + S(0.1), S(0.88)]; wr = [-sd * S(0.08) * bk, hy + S(0.15), S(0.92)]; }
       if (wave) { elb = [sd * S(0.27) * bk, hy + S(0.02), S(1.12)]; wr = [sd * S(0.26) * bk, hy + S(0.05), S(1.36)]; }
+      if (B) {
+        const q = bodyArm(B, sd, idle, alt, o, hy, S, bk);
+        if (q) { elb = q[0]; wr = q[1]; }
+        else if (B === 't') wr = [wr[0] * 0.94, wr[1] + S(0.03), wr[2] - S(0.045)]; // руки висят ниже, плечи опущены
+        else if (B === 'f' && !idle) { elb = [elb[0], elb[1] + S(0.05), elb[2] + S(0.04)]; wr = [wr[0] * 0.85, wr[1] + S(0.1), wr[2] + S(0.16)]; } // бежит: локти согнуты
+      }
       limb(out, P, sh[0], sh[1], sh[2], elb[0], elb[1], elb[2], S(0.05) * bk, S(0.042) * bk, upper);
       limb(out, P, elb[0], elb[1], elb[2], wr[0], wr[1], wr[2], S(0.042) * bk, S(0.033) * bk, lower);
       out.push(el(wr[0], wr[1] + (fw ? S(0.04) : S(0.006)), wr[2] - (fw ? 0 : S(0.05)), S(0.031) * bk, fw ? S(0.05) : S(0.033), fw ? S(0.03) : S(0.052), skin));
       if (o.trim && !o.bareArms && !o.rolled && !fw) out.push(el(wr[0], wr[1], wr[2] + S(0.03), S(0.037) * bk, S(0.037) * bk, S(0.011), o.trim));
     }
     // шея и голова: череп, челюсть, нос, уши, глаза; волосы, борода
-    const head = o.head || skin, hz = S(HZ), yh = hunch + S(0.01);
-    limb(out, P, 0, hunch * 0.8, S(1.09), 0, yh, S(1.165), S(0.046), S(0.044), skin);
+    // голова: в холод втянута в плечи, под дождём и от усталости опущена, в разговоре — кивает
+    const hdrop = B === 'c' ? 0.02 : B === 'r' ? 0.014 : B === 't' ? 0.024 : B === 'g' && alt ? 0.01 : 0;
+    const head = o.head || skin, hz = S(HZ - hdrop), yh = hunch + S(0.01 + (B === 'r' || B === 't' || (B === 'g' && alt) ? 0.012 : 0));
+    limb(out, P, 0, hunch * 0.8, S(1.09), 0, yh, S(1.165 - hdrop), S(0.046), S(0.044), skin);
     out.push(el(0, yh - S(0.005), hz + S(0.015), S(0.097), S(0.104), S(0.112), head));
     out.push(el(0, yh + S(0.03), hz - S(0.052), S(0.074), S(0.075), S(0.06), head));
     if (o.cute) out.push(el(0, yh + S(0.1), hz - S(0.02), S(0.011), S(0.014), S(0.014), head));
@@ -650,7 +696,10 @@
   HF.RACEV = RACEV;
   function parseV(v) {
     if (!v) return null;
-    return { r: RACEV[v[0]] ? v[0] : 'h', sex: v[1] === 'f' ? 'f' : 'm', fb: v[2] === '1', mood: v[3] || 'n', k: +(v[4] || 0), age: v[5] || 'a', out: v[6] || 'n' };
+    // после точки — состояние тела (js/ui/npcbody.js): «hfn0n3a.c» — мёрзнет
+    const dot = v.indexOf('.'), body = dot >= 0 ? v[dot + 1] || '' : '';
+    if (dot >= 0) v = v.slice(0, dot);
+    return { r: RACEV[v[0]] ? v[0] : 'h', sex: v[1] === 'f' ? 'f' : 'm', fb: v[2] === '1', mood: v[3] || 'n', k: +(v[4] || 0), age: v[5] || 'a', out: v[6] || 'n', body };
   }
   // наряды взрослых: корсаж с открытыми плечами, короткая юбка (и чулки), топ с открытым животом, платье с открытыми
   // плечами; у мужчин — рубаха нараспашку, без рукавов, закатанные рукава. Ничего, кроме этого, — без наготы.
@@ -781,10 +830,17 @@
       if (rv && rv.leaves) look.leaves = mat(['#5a9a3a', '#7ab048', '#c8a040', '#4a8a5a'][V.k % 4], 'cloth');
       if (rv && rv.crest) { look.crest = mat(hairC, 'hair', { tex: hairTex }); look.hair = covered ? null : mat(hairC, 'hair', { tex: hairTex }); look.wings = mat(hairC, 'cloth', { tex: clothTex }); look.wings2 = mat(shadeC(C(hairC), 0.75), 'cloth', { tex: clothTex }); look.bigWings = 1; look.beard = false; }
       if (rv && rv.demon) { look.horns = mat('#2a1a24', 'stone', { sp: 0.6 }); look.tail = mat(shadeC(C(skinC), 0.7), 'skin'); if (fem) look.wings = mat('#4a1a30', 'cloth'); look.eyes = mat('#e0b040', 'eye', { em: 0.5 }); look.lip = mat('#a02040', 'skin'); }
-      const prims = human(look, P, s);
+      // состояние тела: поза в human(); с капюшоном — не прикрывает лицо от дождя
+      if (V && V.body) { look.body = V.body; look.hooded = covered || !!(look.xgear && look.xgear.includes('hood')) || !!(j.gear && (j.gear.includes('hat') || j.gear.includes('hood'))); }
+      // старики сутулятся (поверх сутулости ремесла — не больше, чем у сгорбленного нищего)
+      if (age === 'o') look.hunch = Math.min(0.1, (look.hunch || 0) + 0.03);
+      let prims = human(look, P, s);
       if (j.apron) prims.push(el(0, S1(0.07), 0.66 * s, 0.12 * s, 0.05 * s, 0.24 * s, mat('#6a4a30', 'cloth', { tex: texNoise(0.1, 0.3, 14, 105) })));
       for (const g of j.gear || []) gear(prims, P, g, s, { m: mat(shadeC(C(cc), 0.8), 'cloth', { tex: clothTex }), f: o.f });
       if (look.xgear) for (const g of look.xgear) gear(prims, P, g, s, { m: look.hoodM || mat(shadeC(C(cc), 0.7), 'cloth', { tex: clothTex }), f: o.f });
+      // навеселе — корпус клонится то в одну, то в другую сторону; ранен — к больному боку
+      if (look.body === 'd') prims = lean(prims, ((o.f || 0) % 2 ? 1 : -1) * 0.16, 0.62 * s);
+      else if (look.body === 'h') prims = lean(prims, 0.07, 0.62 * s);
       return wrap(key + '|' + cc + '|' + (o.v || '') + '|' + (o.moving ? o.f % 4 : o.f >= 4 ? 'i' + (o.f % 2) : 0) + (key === 'npc_bard' ? '|' + (o.f % 8) : ''), prims, o);
     };
   }

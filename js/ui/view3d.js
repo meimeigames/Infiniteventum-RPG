@@ -1516,7 +1516,10 @@
       }
       if (o.eid != null) { LE.set(o.eid, r); if (LE.size > 3000) LE.clear(); }
       const gy = HGT.groundAt(wx + RO[0], wz + RO[1]);
-      P3.bb(dyn, r, wx, gy, wz, scale || K_ENT, skyK == null ? 1 : skyK);
+      // движение тела (шаг, дыхание, отшатнулся) — js/ui/npcbody.js
+      const mv = o.mv;
+      if (mv) P3.bb(dyn, r, wx + mv.dx, gy + mv.dy, wz + mv.dz, scale || K_ENT, skyK == null ? 1 : skyK);
+      else P3.bb(dyn, r, wx, gy, wz, scale || K_ENT, skyK == null ? 1 : skyK);
     };
     const skyKAt = (x, y) => { if (!m.outdoor) return 0; const tid = m.tiles[U.clamp(y, 0, m.h - 1) * m.w + U.clamp(x, 0, m.w - 1)]; return TL[tid].indoor ? 0.3 : 1; };
     // существа
@@ -1541,17 +1544,22 @@
       // стоящий рядом житель смотрит на героя
       if (hd == null || (e.hostile || e.hostileToP) && !moving || (e.kind === 'npc' && !moving && !e.asleep && Math.abs(lx - P.x) + Math.abs(ly - P.y) <= 3)) hd = Math.atan2(P.y - ly, P.x - lx);
       const base = X.entArt(e), ev = UI.entVar ? UI.entVar(e) : null;
-      const key = ev ? base + '~' + ev : base;
+      // состояние тела жителя (ранен, мёрзнет, под дождём, говорит…) — поза в облике после точки
+      const bst = ev && UI.npcBody ? UI.npcBody(e, now) : '';
+      const key = ev ? base + '~' + ev + (bst ? '.' + bst : '') : base;
       const always = X.ALWAYS.has(base) || base.startsWith('b_');
       // в покое у жителей — своя поза раз в пару секунд (кадры 4/5), на ходу — шаги
       const f = always ? Math.floor((now + e.id * 137) / 220) % 4 : moving ? (s.step % 2 ? 1 : 3) : e.kind === 'npc' && !e.hostile && !e.asleep ? 4 + (Math.floor((now + e.id * 331) / 1700) % 2) : 0;
+      // говорит — жесты сменяются чаще (раз в треть секунды), обмахивается от жары — тоже
+      const fb = !moving && f >= 4 && (bst === 'g' || bst === 'x') ? 4 + (Math.floor((now + e.id * 97) / (bst === 'g' ? 380 : 300)) % 2) : f;
       let mode = 0;
       if (e.ghost || (e.kind === 'npc' && e.ai === 'wander' && e.immortal)) mode = 4;
       let c = e.c;
       if (e.kind === 'npc' && e.hostile) c = '#e07060';
       if (UI.vfxEntStep && !nb) UI.vfxEntStep(e, ex + 0.5, ey + 0.5, moving);
       const hit = G.hitEnt === e.id && now - (G.hitEntT || 0) < 160;
-      add(key, { c, f, moving, mode, hit, eid: e.id, must: near }, gox + ex + 0.5 - RO[0], goz + ey + 0.5 - RO[1], hd, K_ENT, nb ? 1 : skyKAt(e.x, e.y));
+      const mv = ev && UI.npcMotion ? UI.npcMotion(e, s, now, moving, hd, bst, now - (G.hitEntT || 0) < 240 && G.hitEnt === e.id) : null;
+      add(key, { c, f: fb, moving, mode, hit, eid: e.id, must: near, mv }, gox + ex + 0.5 - RO[0], goz + ey + 0.5 - RO[1], hd, K_ENT, nb ? 1 : skyKAt(e.x, e.y));
     };
     // соседние земли живут вместе с твоей: их люди и звери видны и ходят (js/world/seamless.js)
     const liveNb = over && E.Seam ? E.Seam.liveNear() : [];
