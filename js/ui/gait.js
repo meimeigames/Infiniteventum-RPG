@@ -177,6 +177,16 @@
       ph: S.ph, amp, lift, side, run: S.run, move: S.move, breath, shiver, hit: hitK, land: landK,
       tired: S.tired, hurt: S.hurt, load: S.load, cold: S.cold, fear: S.fear, drunk: S.drunk, wet: S.wet, heat: S.heat, exert: S.exert, surf: S.surf, slope: S.slope, sk: S.sk, badLeg,
     };
+    // бой (js/game/guard.js): в блоке — ниже и подбородок к груди; уклонение — нырок с креном в сторону рывка
+    const RT0 = E.RT;
+    if (RT0 && RT0.on) {
+      const bk = RT0.blockK || 0, dk = (now - (RT0.dodgeT || -1e9)) / 320, dodK = dk >= 0 && dk < 1 ? Math.sin(dk * Math.PI) : 0;
+      if (bk || dodK) {
+        out.y -= 0.022 * bk + 0.055 * dodK; out.pitch -= 0.03 * bk;
+        out.roll += -(RT0.dodgeDir || 0) * 0.085 * dodK; out.x += (RT0.dodgeDir || 0) * 0.02 * dodK;
+        UI.animUntil = Math.max(UI.animUntil || 0, now + 40);
+      }
+    }
     // смягчить общий размах тем же ползунком, что и старое покачивание (F2 → «Качание при ходьбе»)
     const FX3 = UI.FX3 || {};
     const kb = FX3.bob == null ? 1 : FX3.bob;

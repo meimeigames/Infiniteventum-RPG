@@ -294,6 +294,11 @@
         if (E.UI.hostilesVisible() > (RT.pathSeen || 0)) { RT.path = null; Gm.msg('Ты замечаешь опасность.', '#ffb080'); }
       }
     } else if (fwd || str) RT.path = null;
+    // уклонение (js/game/guard.js): короткий рывок вбок или назад — поверх обычного шага
+    if (RT.dash && RT.dashStep) {
+      const dd = RT.dashStep(dt);
+      if (dd) { stepBy(dd[0], dd[1]); if (!fwd && !str) return; }
+    }
     // стоишь на земле и никуда не идёшь — прыжок будет на месте (старый разбег не в счёт)
     if (!fwd && !str && RT.jy <= 0 && !RT.jv) RT.airV = null;
     // в прыжке тело летит дальше, даже если отпустил клавиши
@@ -321,6 +326,11 @@
         }
       }
     }
+    stepBy(mx, mz);
+  };
+  // сдвинуть героя на (mx, mz) клетки — со стенами, вещами и переходом в соседнюю клетку
+  function stepBy(mx, mz) {
+    const P = G.P;
     const ox = P.posX, oz = P.posY;
     let [x, z] = collide(ox + mx, oz, ox, oz);
     [x, z] = collide(x, oz + mz, x, oz);
@@ -333,7 +343,7 @@
       else { RT.path = null; P.posX = U.clamp(x, P.x + 0.02, P.x + 0.98); P.posY = U.clamp(z, P.y + 0.02, P.y + 0.98); }
     } else { P.posX = x; P.posY = z; }
     RT.posMap = G.map.key;
-  };
+  }
   // ASCII-виды: шаг по клеткам, пока держишь направление
   const GRID = { fwd: [0, -1], back: [0, 1], strL: [-1, 0], strR: [1, 0], turnL: [-1, 0], turnR: [1, 0], ul: [-1, -1], ur: [1, -1], dl: [-1, 1], dr: [1, 1] };
   RT.moveGrid = function () {

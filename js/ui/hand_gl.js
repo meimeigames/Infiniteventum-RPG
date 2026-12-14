@@ -793,7 +793,7 @@
     const one = (it, sw, mirror, o) => {
       let kind = it ? H.weaponKind(it) : 'hand';
       if (it && it.b === 'lantern_crystal') kind = 'lantern';
-      const punching = !it && sw >= 0 && sw < 1;
+      const punching = !it && ((sw >= 0 && sw < 1) || !!o.guard);
       const slot = o.slot || 'm';
       // пустая рука не видна — только кулак в ударе (кулак собираем заранее, чтобы первый же удар был им)
       if (!it && !punching) { handMeshes(P, 'fist'); delete shown[slot]; return; }
@@ -877,7 +877,17 @@
     const offIt = P.eq.off;
     const torch = !offIt && P.light > 0 ? { b: 'torch' } : null;
     const twoH = E.Gm.twoHanded && E.Gm.twoHanded(P.eq.hand);
-    const offShow = offIt || torch || (swO >= 0 && swO < 1 && !twoH);
+    // блок (js/game/guard.js): щит поднят к лицу, клинок — поперёк, без оружия — оба кулака у подбородка;
+    // принял удар — рука дёргается к лицу, парировал — резкий отскок
+    const BK = RT && RT.on ? RT.blockK || 0 : 0, gI = BK > 0.01 && RT.guardItem ? RT.guardItem() : null;
+    const pT = RT ? (now - (RT.parryT || -1e9)) / 260 : 9, bT = RT ? (now - (RT.blockHitT || -1e9)) / 220 : 9;
+    const jolt = (pT >= 0 && pT < 1 ? Math.sin(pT * Math.PI) * 0.035 : 0) + (bT >= 0 && bT < 1 ? Math.sin(bT * Math.PI) * 0.022 : 0);
+    if (jolt) UI.animUntil = Math.max(UI.animUntil || 0, now + 40);
+    const gMain = gI && gI.k !== 'shield' && !(swM >= 0 && swM < 1) ? Object.assign({}, base, {
+      d: [base.d[0] - (gI.k === 'hand' ? 0.07 : 0.08) * BK, base.d[1] + (gI.k === 'hand' ? 0.14 : 0.17) * BK - jolt, base.d[2] + 0.03 * BK + jolt],
+      roll: (base.roll || 0) + (gI.k === 'hand' ? 0.25 : 0.7) * BK, guard: gI.k === 'hand',
+    }) : null;
+    const offShow = offIt || torch || (swO >= 0 && swO < 1 && !twoH) || (gI && gI.k === 'hand' && !twoH);
     // блюдо и посуда в мире: стоят на столе или земле, рисуются с обычной глубиной (js/ui/view3d.js — проход тела)
     const world = [];
     const cR = Math.cos(H.WR), sR = Math.sin(H.WR), MWR = [cR, 0, sR, 0, 1, 0, -sR, 0, cR];
@@ -952,11 +962,14 @@
       const e = CP.e;
       // ко рту: подъём (e), рывок укуса/глотка (jx, jy, jz), жевание (bob), наклон посуды (tilt), поворот «оторвать кусок» (roll)
       one(CP.it, -1, !left, Object.assign({}, base, { slot: 'o', cp: true, pos: HOLD.heldPos, d: [base.d[0] - 0.13 * e + (CP.jx || 0), base.d[1] + 0.1 * e + CP.bob * 0.012 + (CP.jy || 0), 0.07 * e + (CP.jz || 0)], wrist: CP.drink ? -(0.95 * CP.tilt + 0.2 * e) : -0.3 * e - (CP.tilt || 0) * 0.9, roll: (base.roll || 0) + (CP.roll || 0), k: scK * 0.97, yaw: base.yaw * -0.6 }));
-    } else if (offShow) one(offIt || torch, swO, !left, Object.assign({}, base, { slot: 'o', pos: torch && !offIt ? HOLD.torchPos : HOLD.pos, d: [-base.d[0] * 0.6, base.d[1] * 0.6, 0], k: scK * 0.97, yaw: -base.yaw * 0.6, roll: -base.roll * 0.6 }));
+    } else if (offShow) {
+      const gOff = gI && (gI.k === 'shield' || (gI.k === 'hand' && !offIt && !torch)) ? BK : 0;
+      one(offIt || torch, swO, !left, Object.assign({}, base, { slot: 'o', pos: torch && !offIt ? HOLD.torchPos : HOLD.pos, d: [-base.d[0] * 0.6 - (gI && gI.k === 'hand' ? 0.07 : 0.11) * gOff, base.d[1] * 0.6 + (gI && gI.k === 'hand' ? 0.14 : 0.09) * gOff - jolt * (gOff ? 1 : 0), 0.04 * gOff + jolt * (gOff ? 1 : 0)], k: scK * 0.97, yaw: -base.yaw * 0.6, roll: -base.roll * 0.6 + (gI && gI.k === 'hand' ? 0.25 : 0) * gOff, guard: !!(gOff && gI.k === 'hand') }));
+    }
     // доставание, убирание и осмотр оружия (js/ui/armory.js — UI.weaponBeat)
     const wb = UI.weaponBeat ? UI.weaponBeat(now, P.eq.hand, sdy) : null;
     if (wb) { UI.animUntil = Math.max(UI.animUntil || 0, now + 40); one(wb.it, wb.it === P.eq.hand ? swM : -1, left, wb.o(base)); }
-    else one(P.eq.hand, swM, left, base);
+    else one(P.eq.hand, swM, left, gMain || base);
     // свет на руке: под крышей и в подземелье неба нет
     if (UI.HAND_GL_DEBUG) UI._hgList = list.map((m) => ({ h: !!m.h, n: m.h ? m.h.n : 0, off: Array.from(m.off).map((v) => +v.toFixed(3)), r0: Array.from(m.rot).slice(0, 3).map((v) => +v.toFixed(4)) }));
     UI.handGlow = glow;
