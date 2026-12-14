@@ -163,6 +163,85 @@
       const k = 1 - (vl[j] / (vl[nv] || 1)) * (o.shrinkU || 0), k1 = 1 - (vl[j + 1] / (vl[nv] || 1)) * (o.shrinkU || 0);
       P3.quadN(M, p, [[ul[i] * us * k1, -vl[j + 1]], [ul[i + 1] * us * k1, -vl[j + 1]], [ul[i + 1] * us * k, -vl[j]], [ul[i] * us * k, -vl[j]]], tex, [NN(i, j + 1), NN(i + 1, j + 1), NN(i + 1, j), NN(i, j)], o.sky == null ? 1 : o.sky, kind, o.tint || null);
     }
+    return N;
+  }
+  // ---- кровля как настоящая конструкция, а не плоскость ----
+  // Скат имеет толщину: сверху — покрытие, снизу — подшивка досками (её видно из-под свеса),
+  // по открытым краям — лобовые доски, чуть ниже подшивки. Без этого снизу была видна та же черепица,
+  // освещённая как будто сверху, а край ската был бесконечно тонким.
+  const TRIM = {
+    // подшивка, лобовая доска, их оттенок; накладка на конёк: текстура, оттенок, толщина
+    def: { sof: 'ceiling_wood', fas: 'planks', ft: [0.78, 0.7, 0.62], cap: null, ct: [0.72, 0.72, 0.72], cr: 0.075 },
+    thatch: { fas: 'planks', ft: [0.7, 0.62, 0.52], ct: [0.82, 0.78, 0.7], cr: 0.12 },
+    reed: { fas: 'planks', ft: [0.8, 0.74, 0.6], ct: [0.85, 0.8, 0.7], cr: 0.12 },
+    turf: { ct: [0.8, 0.9, 0.8], cr: 0.1 },
+    moss: { ct: [0.75, 0.85, 0.75], cr: 0.09 },
+    jade: { fas: 'plaster', ft: [0.62, 0.16, 0.12], ct: [0.85, 1, 0.9], cr: 0.09 },
+    dark: { sof: '$w', fas: '$w', ft: [0.7, 0.7, 0.75], ct: [0.6, 0.6, 0.66] },
+    scale: { sof: '$w', fas: '$w', ft: [0.8, 0.7, 0.66] },
+    shell: { sof: '$w', fas: '$w', ft: [0.95, 0.95, 0.98], ct: [1, 1, 1] },
+    rose: { ft: [0.85, 0.7, 0.66] },
+    leaf: { sof: 'ceiling_wood', fas: 'livewood', ft: [0.9, 0.9, 0.9], ct: [0.8, 0.9, 0.8], cr: 0.09 },
+    hide: { fas: 'log', ft: [0.75, 0.7, 0.62], cr: 0.09 },
+    felt: { fas: 'log', ft: [0.75, 0.7, 0.62] },
+    patch: { ft: [0.7, 0.66, 0.6] },
+  };
+  A.trimOf = (style, wtex) => { const t = Object.assign({}, TRIM.def, TRIM[style] || {}); if (t.sof === '$w') t.sof = wtex; if (t.fas === '$w') t.fas = wtex; return t; };
+  // нижняя сторона и торцы ската по сетке G (как у surf). edges: какие края открыты — 'j0','j1','i0','i1'
+  function slab(M, G, nu, nv, tex, kind, o) {
+    const N = surf(M, G, nu, nv, tex, kind, o), T = o.trim, th = o.thick || 0.085, drop = th + (o.fasDrop == null ? 0.07 : o.fasDrop);
+    const P3 = Gfx.P3, ix = (i, j) => j * (nu + 1) + i;
+    const off = (k, t) => { const p = G[k], n = N[k]; return [p[0] - n[0] * t, p[1] - n[1] * t, p[2] - n[2] * t]; };
+    const D = G.map((_, k) => off(k, th)), DN = N.map((n) => [-n[0], -n[1], -n[2]]);
+    const ul = [0]; for (let i = 1; i <= nu; i++) ul.push(ul[i - 1] + Math.hypot(...sub(G[ix(i, 0)], G[ix(i - 1, 0)])));
+    const vl = [0]; for (let j = 1; j <= nv; j++) vl.push(vl[j - 1] + Math.hypot(...sub(G[ix(0, j)], G[ix(0, j - 1)])));
+    // подшивка: доски поперёк ската, в тени (sky 0.45 — свес закрывает небо)
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+      const a = ix(i, j), b = ix(i + 1, j), c = ix(i + 1, j + 1), d = ix(i, j + 1);
+      if (Math.hypot(...sub(D[a], D[b])) < 1e-5 && Math.hypot(...sub(D[c], D[d])) < 1e-5) continue;
+      P3.quadN(M, [D[a], D[b], D[c], D[d]], [[vl[j], ul[i]], [vl[j], ul[i + 1]], [vl[j + 1], ul[i + 1]], [vl[j + 1], ul[i]]], T.sof, [DN[a], DN[b], DN[c], DN[d]], 0.45, kind, T.st || null);
+    }
+    // лобовые доски по открытым краям: от покрытия вниз, чуть ниже подшивки
+    const edge = (ks, out) => {
+      for (let q = 0; q < ks.length - 1; q++) {
+        const a = ks[q], b = ks[q + 1], ga = G[a], gb = G[b], da = off(a, drop), db = off(b, drop);
+        const L = Math.hypot(...sub(gb, ga)); if (L < 1e-4) continue;
+        // наружу: от середины ската к краю, без вертикальной составляющей вдоль нормали
+        const on = out(a), n0 = nrm([on[0], on[1] * 0.3, on[2]]);
+        P3.quad(M, da, db, gb, ga, [0, drop], [L, 0], T.fas, n0, 0.8, kind, T.ft);
+      }
+    };
+    const eOut = (k, k2) => () => nrm(sub(G[k], G[k2]));
+    for (const e of o.edges || []) {
+      if (e === 'j0' || e === 'j1') { const j = e === 'j0' ? 0 : nv, jj = e === 'j0' ? 1 : nv - 1; const ks = []; for (let i = 0; i <= nu; i++) ks.push(ix(i, j)); edge(ks, (k) => { const i = k - j * (nu + 1); return nrm(sub(G[k], G[ix(i, jj)])); }); }
+      else { const i = e === 'i0' ? 0 : nu, ii = e === 'i0' ? 1 : nu - 1; const ks = []; for (let j = 0; j <= nv; j++) ks.push(ix(i, j)); edge(ks, (k) => { const j = Math.floor(k / (nu + 1)); return nrm(sub(G[k], G[ix(ii, j)])); }); }
+    }
+    return { N, D };
+  }
+  // накладка вдоль линии (конёк, ребро вальмы): четырёхгранный брус, приподнятый над кровлей
+  function cap(M, pts, T, tex, kind) {
+    if (pts.length < 2) return;
+    const r = T.cr, lift = r * 0.45;
+    const P = pts.map((p) => [p[0], p[1] + lift, p[2]]);
+    tube(M, P, P.map(() => r), T.cap || tex, kind, T.ct, 4);
+    // заглушки на концах — иначе в торец бруса видно насквозь
+    for (const [p, q] of [[P[0], P[1]], [P[P.length - 1], P[P.length - 2]]]) {
+      const ax = nrm(sub(p, q)), up = Math.abs(ax[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+      const e1 = nrm(crs(ax, up)), e2 = nrm(crs(ax, e1)), V = [];
+      for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; V.push([p[0] + (e1[0] * Math.cos(a) + e2[0] * Math.sin(a)) * r, p[1] + (e1[1] * Math.cos(a) + e2[1] * Math.sin(a)) * r, p[2] + (e1[2] * Math.cos(a) + e2[2] * Math.sin(a)) * r]); }
+      Gfx.P3.quad(M, V[0], V[1], V[2], V[3], [0, 0], [r * 2, r * 2], T.cap || tex, ax, 1, kind, T.ct);
+    }
+  }
+  // наклонный брус (стропило, кронштейн): от a до b, ширина w, высота h (вниз от линии)
+  function beam(M, a, b, w, h, tex, kind, tint) {
+    const ax = nrm(sub(b, a)), side = nrm(crs(ax, [0, 1, 0])); let dn = nrm(crs(side, ax)); if (dn[1] > 0) dn = [-dn[0], -dn[1], -dn[2]]; // брус висит ВНИЗ от линии
+    const L = Math.hypot(...sub(b, a)), P3 = Gfx.P3;
+    const c = (p, s, d) => [p[0] + side[0] * s + dn[0] * d, p[1] + side[1] * s + dn[1] * d, p[2] + side[2] * s + dn[2] * d];
+    const A0 = c(a, -w / 2, 0), A1 = c(a, w / 2, 0), A2 = c(a, w / 2, h), A3 = c(a, -w / 2, h), B0 = c(b, -w / 2, 0), B1 = c(b, w / 2, 0), B2 = c(b, w / 2, h), B3 = c(b, -w / 2, h);
+    P3.quad(M, A1, B1, B2, A2, [0, 0], [L, h], tex, side, 0.5, kind, tint);
+    P3.quad(M, B0, A0, A3, B3, [0, 0], [L, h], tex, [-side[0], -side[1], -side[2]], 0.5, kind, tint);
+    P3.quad(M, A3, A2, B2, B3, [0, 0], [w, L], tex, dn, 0.4, kind, tint);
+    P3.quad(M, B0, B1, B2, B3, [0, 0], [w, h], tex, ax, 0.6, kind, tint);
   }
   // брусок, плоский треугольник
   function box(M, x0, y0, z0, x1, y1, z1, tex, kind, tint, sky) {
@@ -204,17 +283,42 @@
   const sq = (c, e) => Math.sign(c) * Math.pow(Math.abs(c), e);
   function squircle(cx, cz, a, c, th, e) { return [cx + a * sq(Math.cos(th), e), cz + c * sq(Math.sin(th), e)]; }
 
+  // стропила: концы балок под свесом, от стены до лобовой доски, шаг ~0.75.
+  // sides: {a,b — отрезок стены вдоль оси, along — ось X?, w — координата стены, out — наружу ±1, ov — вынос}
+  function rafters(M, sides, yU, kind) {
+    for (const s of sides) {
+      const n = Math.max(2, Math.round((s.b - s.a) / 0.75));
+      for (let k = 0; k <= n; k++) {
+        const u = s.a + (s.b - s.a) * (k / n), w0 = s.w - s.out * 0.05, w1 = s.w + s.out * (s.ov - 0.06);
+        const pa = s.along ? [u, 0, w0] : [w0, 0, u], pb = s.along ? [u, 0, w1] : [w1, 0, u];
+        pa[1] = yU(pa[0], pa[2]) - 0.005; pb[1] = yU(pb[0], pb[2]) - 0.005;
+        beam(M, pa, pb, 0.07, 0.085, 'log', kind, [0.7, 0.62, 0.55]);
+      }
+    }
+  }
+  // водосточный жёлоб вдоль свеса и трубы до земли (runs — отрезки жёлоба, downs — ломаные труб)
+  function gutters(M, runs, downs, kind) {
+    const tint = [0.56, 0.56, 0.6];
+    for (const [p, q] of runs) tube(M, [p, q], [0.055, 0.055], 'iron', kind, tint, 6);
+    for (const d of downs) tube(M, d, d.map(() => 0.04), 'iron', kind, tint, 6);
+  }
+
   // ============================================================
   // Крыши. Возвращает высоту крыши над точкой (для трубы) и верхушку.
   // ============================================================
   A.roof = function (M, rf, g, b, kind, o) {
     const r = rf.rect, sh = rf.shape || 'gable', pk = rf.pitch || 0.5, tex = o.tex, wtex = o.wtex;
     const cx = r.x + r.w / 2, cz = r.y + r.h / 2, short = Math.min(r.w, r.h), long = Math.max(r.w, r.h), alongX = r.w >= r.h;
+    // room — сколько места до соседнего дома (половина зазора): свесы не должны врезаться в чужую кровлю
+    const room = o.room == null ? 9 : Math.max(0.12, o.room - 0.04), cap0 = (v) => Math.min(v, room);
+    const T = A.trimOf(rf.style, wtex), WOODY = /^(thatch|shingle|wood|moss|birch|reed|hide|patch|felt)$/.test(rf.style || ''), GUTTER = /^(tiles|slate|shingle|rose)$/.test(rf.style || '');
     let res = null;
     if (sh === 'dome' || sh === 'mushroom' || sh === 'cone' || sh === 'tent') {
       const shroom = sh === 'mushroom', NS = 28, NR = sh === 'cone' ? 6 : 9, e = 0.32;
-      const ov = shroom ? 0.62 : sh === 'cone' ? 0.42 : sh === 'tent' ? 0.32 : 0.24;
-      const a = r.w / 2 + ov, c = r.h / 2 + ov;
+      const ov = cap0(shroom ? 0.62 : sh === 'cone' ? 0.42 : sh === 'tent' ? 0.32 : 0.24);
+      // основание-суперэллипс должно накрывать углы стен с запасом: прежде у купола (e=0.32)
+      // угол дома 6×6 выходил за край кровли на ~0.1 и торчал из-под неё
+      const kc = Math.pow(2, e / 2), a = Math.max(r.w / 2 + ov, Math.min(r.w / 2 + room, (r.w / 2 + 0.1) * kc)), c = Math.max(r.h / 2 + ov, Math.min(r.h / 2 + room, (r.h / 2 + 0.1) * kc));
       const by = shroom ? b - 0.28 : sh === 'dome' ? b - 0.12 : b - 0.06;
       const H = sh === 'cone' ? short * pk : sh === 'tent' ? short * pk * 0.9 : shroom ? short * 0.5 * (0.9 + pk * 0.4) : short * 0.5 * pk * 1.25;
       const G = [];
@@ -239,12 +343,17 @@
         if (shroom) {
           const [ix0, iz0] = squircle(cx, cz, r.w / 2 + 0.02, r.h / 2 + 0.02, t0, 0.18), [ix1, iz1] = squircle(cx, cz, r.w / 2 + 0.02, r.h / 2 + 0.02, t1, 0.18);
           Gfx.P3.quad(M, [x0, by, z0], [x1, by, z1], [ix1, b - 0.02, iz1], [ix0, b - 0.02, iz0], [0, 0], [0.5, 0.6], rimT, [0, -1, 0], 0.7, kind);
-        } else quadF(M, [x0, by - rimY, z0], [x1, by - rimY, z1], [x1, by, z1], [x0, by, z0], rimT, kind);
+        } else {
+          // кромка — лобовая полоса, под ней — подшивка кольцом до стены (снизу не видно изнанки кровли)
+          quadF(M, [x0, by - rimY, z0], [x1, by - rimY, z1], [x1, by, z1], [x0, by, z0], sh === 'dome' ? tex : T.fas, kind, sh === 'dome' ? null : T.ft);
+          const [ix0, iz0] = squircle(cx, cz, r.w / 2 + 0.03, r.h / 2 + 0.03, t0, 0.12), [ix1, iz1] = squircle(cx, cz, r.w / 2 + 0.03, r.h / 2 + 0.03, t1, 0.12);
+          Gfx.P3.quad(M, [x0, by - rimY, z0], [x1, by - rimY, z1], [ix1, by - rimY + 0.04, iz1], [ix0, by - rimY + 0.04, iz0], [0, 0], [0.6, 0.5], T.sof, [0, -1, 0], 0.45, kind);
+        }
       }
       const top = by + H;
       res = { top, apex: [[cx, top, cz]], hAt: (x, z) => { const d = Math.min(1, Math.hypot((x - cx) / a, (z - cz) / c)); return sh === 'cone' || sh === 'tent' ? by + H * (1 - d) : by + H * Math.sqrt(Math.max(0, 1 - d * d)); }, corners: [[r.x - ov * 0.6, by, r.y - ov * 0.6], [r.x + r.w + ov * 0.6, by, r.y - ov * 0.6], [r.x + r.w + ov * 0.6, by, r.y + r.h + ov * 0.6], [r.x - ov * 0.6, by, r.y + r.h + ov * 0.6]] };
     } else if (sh === 'hip' || sh === 'curve' || sh === 'spire') {
-      const curve = sh === 'curve', o0 = curve ? 0.42 : 0.26;
+      const curve = sh === 'curve', o0 = cap0(curve ? 0.42 : 0.26);
       const x0 = r.x - o0, x1 = r.x + r.w + o0, z0 = r.y - o0, z1 = r.y + r.h + o0;
       const half = (alongX ? z1 - z0 : x1 - x0) / 2, top = b + short * pk;
       // конёк: вдоль длинной стороны, концы отступают на половину ширины (у шпиля — к самой середине)
@@ -266,27 +375,37 @@
           p[1] = b + (top - b) * prof(t) + lift * (1 - t) * (1 - t) * cu;
           G.push(p);
         }
-        surf(M, G, nu, nv, tex, kind, { center: [cx, b - 2, cz] });
-        // торец ската — тонкая кромка (видно толщину кровли)
-        const G0 = []; for (let i = 0; i <= nu; i++) G0.push(G[i]);
-        for (let i = 0; i < nu; i++) quadF(M, [G0[i][0], G0[i][1] - 0.09, G0[i][2]], [G0[i + 1][0], G0[i + 1][1] - 0.09, G0[i + 1][2]], G0[i + 1], G0[i], tex, kind);
+        // скат с толщиной: подшивка снизу и лобовая доска по свесу
+        slab(M, G, nu, nv, tex, kind, { center: [cx, b - 2, cz], trim: T, edges: ['j0'] });
+        // ребро вальмы (угол → конёк) — накладка: стык двух скатов закрыт
+        const hp = []; for (let j = 0; j <= nv; j++) hp.push(G[j * (nu + 1)]);
+        cap(M, hp, T, tex, kind);
       }
-      res = { top, apex: sh === 'spire' || Math.hypot(...sub(ra, rb)) < 0.1 ? [lerp(ra, rb, 0.5)] : [ra, rb], hAt: (x, z) => { const d = alongX ? Math.abs(z - cz) : Math.abs(x - cx); const de = alongX ? Math.max(0, Math.max(ra[0] - x, x - rb[0])) : Math.max(0, Math.max(ra[2] - z, z - rb[2])); const k = 1 - Math.max(d, de) / half; return b + (top - b) * prof(Math.max(0, k)); }, corners: curve ? C.map((p) => [p[0], b + lift, p[2]]) : C };
+      if (Math.hypot(...sub(ra, rb)) > 0.1) cap(M, [ra, rb], T, tex, kind);
+      // стропила под свесом у деревянных кровель
+      const hipH = (x, z) => { const d = alongX ? Math.abs(z - cz) : Math.abs(x - cx); const de = alongX ? Math.max(0, Math.max(ra[0] - x, x - rb[0])) : Math.max(0, Math.max(ra[2] - z, z - rb[2])); const k = 1 - Math.max(d, de) / half; return b + (top - b) * prof(Math.max(0, k)); };
+      if (WOODY && !curve) {
+        const yU = (x, z) => hipH(x, z) - 0.12;
+        rafters(M, [{ a: r.x + 0.5, b: r.x + r.w - 0.5, along: true, w: r.y, out: -1, ov: o0 }, { a: r.x + 0.5, b: r.x + r.w - 0.5, along: true, w: r.y + r.h, out: 1, ov: o0 }, { a: r.y + 0.5, b: r.y + r.h - 0.5, along: false, w: r.x, out: -1, ov: o0 }, { a: r.y + 0.5, b: r.y + r.h - 0.5, along: false, w: r.x + r.w, out: 1, ov: o0 }], yU, kind);
+      }
+      if (GUTTER && !curve) {
+        const yG = b - 0.2, q = o0 + 0.03, E = [[r.x - q, yG, r.y - q], [r.x + r.w + q, yG, r.y - q], [r.x + r.w + q, yG, r.y + r.h + q], [r.x - q, yG, r.y + r.h + q]];
+        gutters(M, [[E[0], E[1]], [E[1], E[2]], [E[2], E[3]], [E[3], E[0]]], [[[r.x + 0.14, yG, r.y - q], [r.x + 0.14, yG - 0.3, r.y - 0.07], [r.x + 0.14, g + 0.12, r.y - 0.07]], [[r.x + r.w - 0.14, yG, r.y + r.h + q], [r.x + r.w - 0.14, yG - 0.3, r.y + r.h + 0.07], [r.x + r.w - 0.14, g + 0.12, r.y + r.h + 0.07]]], kind);
+      }
+      res = { top, apex: sh === 'spire' || Math.hypot(...sub(ra, rb)) < 0.1 ? [lerp(ra, rb, 0.5)] : [ra, rb], hAt: hipH, corners: curve ? C.map((p) => [p[0], b + lift, p[2]]) : C };
     } else if (sh === 'shed') {
-      const o0 = 0.3, x0 = r.x - o0, x1 = r.x + r.w + o0, z0 = r.y - o0, z1 = r.y + r.h + o0, H = short * pk;
+      const o0 = cap0(0.3), x0 = r.x - o0, x1 = r.x + r.w + o0, z0 = r.y - o0, z1 = r.y + r.h + o0, H = short * pk;
       // высокий край — задняя (по оси короткой стороны) стена
       if (alongX) {
-        const yb = b + H + o0 * pk, yf = b - o0 * pk;
-        quadF(M, [x0, yf, z1], [x1, yf, z1], [x1, yb, z0], [x0, yb, z0], tex, kind);
-        quadF(M, [x0, yf - 0.1, z1], [x1, yf - 0.1, z1], [x1, yf, z1], [x0, yf, z1], tex, kind);
+        const tvS = 0.085 * Math.sqrt(1 + pk * pk), yb = b + H + o0 * pk + tvS, yf = b - o0 * pk + tvS; // нижняя плоскость — по верху стен
+        slab(M, [[x0, yf, z1], [x1, yf, z1], [x0, yb, z0], [x1, yb, z0]], 1, 1, tex, kind, { center: [cx, b - 2, cz], trim: T, edges: ['j0', 'j1', 'i0', 'i1'] });
         Gfx.P3.quad(M, [r.x, b, r.y], [r.x + r.w, b, r.y], [r.x + r.w, b + H, r.y], [r.x, b + H, r.y], [0, H], [r.w, 0], wtex, [0, 0, -1], 1, kind);
         triF(M, [r.x, b, r.y + r.h], [r.x, b, r.y], [r.x, b + H, r.y], wtex, kind);
         triF(M, [r.x + r.w, b, r.y], [r.x + r.w, b, r.y + r.h], [r.x + r.w, b + H, r.y], wtex, kind);
         res = { top: yb, apex: [[x0 + 0.4, yb, z0 + 0.2]], hAt: (x, z) => b + H * (1 - (z - r.y) / r.h), corners: [[x0, yb, z0], [x1, yb, z0], [x1, yf, z1], [x0, yf, z1]] };
       } else {
-        const yb = b + H + o0 * pk, yf = b - o0 * pk;
-        quadF(M, [x1, yf, z0], [x1, yf, z1], [x0, yb, z1], [x0, yb, z0], tex, kind);
-        quadF(M, [x1, yf - 0.1, z0], [x1, yf - 0.1, z1], [x1, yf, z1], [x1, yf, z0], tex, kind);
+        const tvS = 0.085 * Math.sqrt(1 + pk * pk), yb = b + H + o0 * pk + tvS, yf = b - o0 * pk + tvS; // нижняя плоскость — по верху стен
+        slab(M, [[x1, yf, z0], [x1, yf, z1], [x0, yb, z0], [x0, yb, z1]], 1, 1, tex, kind, { center: [cx, b - 2, cz], trim: T, edges: ['j0', 'j1', 'i0', 'i1'] });
         Gfx.P3.quad(M, [r.x, b, r.y + r.h], [r.x, b, r.y], [r.x, b + H, r.y], [r.x, b + H, r.y + r.h], [0, H], [r.h, 0], wtex, [-1, 0, 0], 1, kind);
         triF(M, [r.x + r.w, b, r.y], [r.x, b, r.y], [r.x, b + H, r.y], wtex, kind);
         triF(M, [r.x, b, r.y + r.h], [r.x + r.w, b, r.y + r.h], [r.x, b + H, r.y + r.h], wtex, kind);
@@ -317,26 +436,41 @@
       }
       res = { top, apex: [[cx, top, cz]], hAt: () => y1, corners: [[r.x - o0, y1, r.y - o0], [r.x + r.w + o0, y1, r.y - o0], [r.x + r.w + o0, y1, r.y + r.h + o0], [r.x - o0, y1, r.y + r.h + o0]] };
     } else {
-      // двускатная (прежняя), только кромка потолще
-      const o0 = 0.2, x0 = r.x - o0, x1 = r.x + r.w + o0, z0 = r.y - o0, z1 = r.y + r.h + o0;
-      const P3 = Gfx.P3;
-      if (alongX) {
-        const zm = r.y + r.h / 2, top = b + r.h * pk, sl = Math.hypot(r.h / 2 + o0, top - b);
-        const n1 = [0, (r.h / 2 + o0) / sl, -(top - b) / sl], n2 = [0, n1[1], -n1[2]];
-        P3.quad(M, [x0, b, z0], [x1, b, z0], [x1, top, zm], [x0, top, zm], [0, sl], [x1 - x0, 0], tex, n1, 1, kind);
-        P3.quad(M, [x1, b, z1], [x0, b, z1], [x0, top, zm], [x1, top, zm], [0, sl], [x1 - x0, 0], tex, n2, 1, kind);
-        P3.tri(M, [r.x, b, r.y], [r.x, b, r.y + r.h], [r.x, top, zm], [0, top - b], [r.h, top - b], [r.h / 2, 0], wtex, [-1, 0, 0], 1, kind);
-        P3.tri(M, [r.x + r.w, b, r.y + r.h], [r.x + r.w, b, r.y], [r.x + r.w, top, zm], [0, top - b], [r.h, top - b], [r.h / 2, 0], wtex, [1, 0, 0], 1, kind);
-        res = { top, apex: [[x0, top, zm], [x1, top, zm]], gable: [[r.x, top, zm, -1, 0], [r.x + r.w, top, zm, 1, 0]], hAt: (x, z) => b + (top - b) * Math.max(0, 1 - Math.abs(z - zm) / (r.h / 2 + o0)), corners: [[x0, b, z0], [x1, b, z0], [x1, b, z1], [x0, b, z1]] };
-      } else {
-        const xm = r.x + r.w / 2, top = b + r.w * pk, sl = Math.hypot(r.w / 2 + o0, top - b);
-        const n1 = [-(top - b) / sl, (r.w / 2 + o0) / sl, 0], n2 = [-n1[0], n1[1], 0];
-        P3.quad(M, [x0, b, z1], [x0, b, z0], [xm, top, z0], [xm, top, z1], [0, sl], [z1 - z0, 0], tex, n1, 1, kind);
-        P3.quad(M, [x1, b, z0], [x1, b, z1], [xm, top, z1], [xm, top, z0], [0, sl], [z1 - z0, 0], tex, n2, 1, kind);
-        P3.tri(M, [r.x + r.w, b, r.y], [r.x, b, r.y], [xm, top, r.y], [0, top - b], [r.w, top - b], [r.w / 2, 0], wtex, [0, 0, -1], 1, kind);
-        P3.tri(M, [r.x, b, r.y + r.h], [r.x + r.w, b, r.y + r.h], [xm, top, r.y + r.h], [0, top - b], [r.w, top - b], [r.w / 2, 0], wtex, [0, 0, 1], 1, kind);
-        res = { top, apex: [[xm, top, z0], [xm, top, z1]], gable: [[xm, top, r.y, 0, -1], [xm, top, r.y + r.h, 0, 1]], hAt: (x, z) => b + (top - b) * Math.max(0, 1 - Math.abs(x - xm) / (r.w / 2 + o0)), corners: [[x0, b, z0], [x1, b, z0], [x1, b, z1], [x0, b, z1]] };
+      // двускатная: два ската с толщиной, подшивкой и лобовыми досками, конёк закрыт накладкой.
+      // Нижняя плоскость ската проходит ровно по верху стены (без щели и без стены, торчащей сквозь кровлю);
+      // фронтон — треугольник стены точно под скатами.
+      const o0 = cap0(0.26), ex = cap0(0.3), P3 = Gfx.P3, th = 0.085;
+      const half = alongX ? r.h / 2 : r.w / 2, top = b + (alongX ? r.h : r.w) * pk, sl = (top - b) / half, tv = th * Math.sqrt(1 + sl * sl);
+      const yE = b - sl * o0 + tv, yR = top + tv; // верх кровли у свеса и на коньке
+      // точка в мировых координатах: u — вдоль конька (от −ex за фронтоном), v — поперёк (0 у свеса → 1 у конька), side ±1
+      const L0 = alongX ? r.x - ex : r.y - ex, L1 = alongX ? r.x + r.w + ex : r.y + r.h + ex, mid = alongX ? cz : cx;
+      const P = (u, side, k) => { const d = (half + o0) * (1 - k) * side, y = yE + (yR - yE) * k; return alongX ? [u, y, mid + d] : [mid + d, y, u]; };
+      for (const side of [-1, 1]) {
+        const G = [P(L0, side, 0), P(L1, side, 0), P(L0, side, 1), P(L1, side, 1)];
+        slab(M, G, 1, 1, tex, kind, { center: [cx, b - 2, cz], trim: T, edges: ['j0', 'i0', 'i1'], thick: th });
       }
+      cap(M, [P(L0 - 0.03, 1, 1), P(L1 + 0.03, 1, 1)], T, tex, kind);
+      // фронтоны
+      if (alongX) {
+        P3.tri(M, [r.x, b, r.y], [r.x, b, r.y + r.h], [r.x, top, cz], [0, top - b], [r.h, top - b], [r.h / 2, 0], wtex, [-1, 0, 0], 1, kind);
+        P3.tri(M, [r.x + r.w, b, r.y + r.h], [r.x + r.w, b, r.y], [r.x + r.w, top, cz], [0, top - b], [r.h, top - b], [r.h / 2, 0], wtex, [1, 0, 0], 1, kind);
+      } else {
+        P3.tri(M, [r.x + r.w, b, r.y], [r.x, b, r.y], [cx, top, r.y], [0, top - b], [r.w, top - b], [r.w / 2, 0], wtex, [0, 0, -1], 1, kind);
+        P3.tri(M, [r.x, b, r.y + r.h], [r.x + r.w, b, r.y + r.h], [cx, top, r.y + r.h], [0, top - b], [r.w, top - b], [r.w / 2, 0], wtex, [0, 0, 1], 1, kind);
+      }
+      const hTop = (x, z) => { const d = Math.abs((alongX ? z : x) - mid); return yR - (yR - yE) * Math.min(1, d / (half + o0)); };
+      // стропила (у деревянных кровель — открытые концы под свесом) и водостоки (у черепицы, сланца, гонта)
+      const lo = alongX ? r.x : r.y, hi = alongX ? r.x + r.w : r.y + r.h;
+      if (WOODY) rafters(M, [-1, 1].map((sd) => ({ a: lo + 0.25, b: hi - 0.25, along: alongX, w: mid + sd * half, out: sd, ov: o0 })), (x, z) => hTop(x, z) - tv, kind);
+      if (GUTTER) {
+        const yG = yE - th - 0.12;
+        for (const sd of [-1, 1]) {
+          const e = mid + sd * (half + o0 + 0.03), wl = mid + sd * (half + 0.07);
+          const pt = (u, w, y) => (alongX ? [u, y, w] : [w, y, u]);
+          gutters(M, [[pt(L0 + 0.05, e, yG), pt(L1 - 0.05, e, yG)]], [[pt(lo + 0.14, e, yG), pt(lo + 0.14, wl, yG - 0.3), pt(lo + 0.14, wl, g + 0.12)]], kind);
+        }
+      }
+      res = { top: yR, apex: alongX ? [[L0, yR, cz], [L1, yR, cz]] : [[cx, yR, L0], [cx, yR, L1]], gable: alongX ? [[r.x, top, cz, -1, 0], [r.x + r.w, top, cz, 1, 0]] : [[cx, top, r.y, 0, -1], [cx, top, r.y + r.h, 0, 1]], hAt: hTop, corners: alongX ? [[L0, yE, r.y - o0], [L1, yE, r.y - o0], [L1, yE, r.y + r.h + o0], [L0, yE, r.y + r.h + o0]] : [[r.x - o0, yE, L0], [r.x + r.w + o0, yE, L0], [r.x + r.w + o0, yE, L1], [r.x - o0, yE, L1]] };
     }
     // труба над очагом — от кровли вверх
     if (rf.chim && o.chimney && sh !== 'flat') {

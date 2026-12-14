@@ -633,7 +633,10 @@
       const rs = roofSeed(rf), tex = VARY(ROOFTEX[rf.style] || 'roof_thatch', null, null, rs), wtex = VARY((MATWALL[rf.mat] || MATWALL.brick)[0], null, null, rs);
       const b = lvl + (rf.tall ? TALL : WALL), rk = K.ROOF + roofNo(ox + r.x, oz + r.y) / 2048;
       if (UI.ARCH) {
-        const RS = UI.ARCH.roof(M, rf, lvl, b, rk, { tex, wtex, chimney });
+        // зазор до ближайшего соседнего дома — свесы не заходят за его половину
+        let room = 9;
+        for (const q of roofs) { if (q === rf) continue; const Q = q.rect, gx = Math.max(Q.x - (r.x + r.w), r.x - (Q.x + Q.w)), gz = Math.max(Q.y - (r.y + r.h), r.y - (Q.y + Q.h)); if (gx < 3 && gz < 3) room = Math.min(room, Math.max(gx, gz) / 2); }
+        const RS = UI.ARCH.roof(M, rf, lvl, b, rk, { tex, wtex, chimney, room });
         if (rf.deco) UI.ARCH.deco(M, rf, lvl, b, rk, RS, { m, lights, tex, wtex });
         continue;
       }
@@ -665,10 +668,19 @@
     { const t0 = performance.now(); cd.solid = V3.noSolid ? null : solidMask(M.a, cd); V3.solidMs = performance.now() - t0; }
     return { M, objs, statics, lights };
   }
+  // труба: кладка, выступающий оголовок и тёмное жерло (прежде — гладкий столбик с плоской крышкой)
   function chimney(M, x, y, z, kind) {
     const P3 = Gfx.P3, s = 0.22, h = 0.9;
-    for (const [ax, az, bx, bz, n] of [[x - s, z - s, x + s, z - s, [0, 0, -1]], [x + s, z - s, x + s, z + s, [1, 0, 0]], [x + s, z + s, x - s, z + s, [0, 0, 1]], [x - s, z + s, x - s, z - s, [-1, 0, 0]]]) P3.quad(M, [ax, y, az], [bx, y, bz], [bx, y + h, bz], [ax, y + h, az], [0, h], [0.5, 0], 'brick:s', n, 1, kind);
-    P3.quad(M, [x - s, y + h, z + s], [x + s, y + h, z + s], [x + s, y + h, z - s], [x - s, y + h, z - s], [0, 0], [0.5, 0.5], 'ceiling_rock', [0, 1, 0], 1, kind);
+    const ring = (s, y0, y1, tex, tint) => { for (const [ax, az, bx, bz, n] of [[x - s, z - s, x + s, z - s, [0, 0, -1]], [x + s, z - s, x + s, z + s, [1, 0, 0]], [x + s, z + s, x - s, z + s, [0, 0, 1]], [x - s, z + s, x - s, z - s, [-1, 0, 0]]]) P3.quad(M, [ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az], [0, y1 - y0], [2 * s, 0], tex, n, 1, kind, tint); };
+    ring(s, y, y + h, 'brick:s');
+    // оголовок: шире кладки, снизу и сверху закрыт
+    const c = s + 0.05, y0 = y + h - 0.1, y1 = y + h + 0.02;
+    ring(c, y0, y1, 'brick:s', [0.8, 0.78, 0.76]);
+    P3.quad(M, [x - c, y0, z - c], [x + c, y0, z - c], [x + c, y0, z + c], [x - c, y0, z + c], [0, 0], [2 * c, 2 * c], 'brick:s', [0, -1, 0], 0.6, kind, [0.7, 0.7, 0.7]);
+    const w = s - 0.07;
+    for (const [ax, az, bx, bz, cx2, cz2, dx, dz] of [[x - c, z - c, x + c, z - c, x + w, z - w, x - w, z - w], [x + c, z - c, x + c, z + c, x + w, z + w, x + w, z - w], [x + c, z + c, x - c, z + c, x - w, z + w, x + w, z + w], [x - c, z + c, x - c, z - c, x - w, z - w, x - w, z + w]]) P3.quad(M, [ax, y1, az], [bx, y1, bz], [cx2, y1, cz2], [dx, y1, dz], [0, 0], [2 * c, 0.1], 'brick:s', [0, 1, 0], 1, kind, [0.85, 0.83, 0.8]);
+    P3.quad(M, [x - w, y1 - 0.25, z + w], [x + w, y1 - 0.25, z + w], [x + w, y1 - 0.25, z - w], [x - w, y1 - 0.25, z - w], [0, 0], [2 * w, 2 * w], 'ceiling_rock', [0, 1, 0], 0.2, kind, [0.12, 0.1, 0.09]);
+    ring(-w, y1 - 0.25, y1, 'brick:s', [0.3, 0.27, 0.25]);
   }
   // неподвижные спрайты куска (деревья, кусты, камни): одна сетка-«щит»
   function bakeStatics(list, cd) {
