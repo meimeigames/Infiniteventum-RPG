@@ -198,7 +198,7 @@
         UI.pop(); MF.prep(b, m, q); return 'keep';
       } });
     }
-    UI.list({ title: 'Заготовить: ' + nm(b).toLowerCase() + ' (' + q + ')', header: 'Копчёное, солёное, вяленое и квашеное не портится. Сырое и жареное — через пару дней.', items });
+    UI.list({ title: 'Заготовить: ' + nm(b).toLowerCase() + ' (' + q + ')', header: 'Дым, соль, ветер или кадка — у каждого способа свой нрав.', items });
   };
   MF.prep = function (b, m, q) {
     const P = G.P, M = METH[m], pid = PROD[b] && PROD[b][m];
@@ -254,7 +254,7 @@
     };
   }
   function prepList(raws) {
-    UI.list({ title: 'Заготовки', header: 'Что заготовить? У каждого способа — свой вкус, срок и польза.', items: raws.map((b) => ({ t: nm(b) + ' (' + Gm.count(b) + ')', g: UI.itemGlyph ? UI.itemGlyph({ b }) : null, f: () => { UI.pop(); MF.menu(b); return 'keep'; } })) });
+    UI.list({ title: 'Заготовки', header: 'Что заготовить?', items: raws.map((b) => ({ t: nm(b) + ' (' + Gm.count(b) + ')', g: UI.itemGlyph ? UI.itemGlyph({ b }) : null, f: () => { UI.pop(); MF.menu(b); return 'keep'; } })) });
   }
   // в меню вещи — «Заготовить…»
   if (UI.itemMenu) {

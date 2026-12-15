@@ -261,7 +261,7 @@
     if (t === T.ALCHTABLE) { E.UI.alchemy(); return true; }
     if (t === T.SHELF) { Gm.msg('Книги на полках. Чужие.'); return true; }
     if (t === T.SIGN) { Gm.msg('Буквы стёрлись.'); return true; }
-    if (TL[t].ore) { if (Gm.toolEq('pick')) { Gm.mine(x, y); return true; } Gm.msg('Рудная жила. Нужна кирка.'); return true; }
+    if (TL[t].ore) { if (Gm.toolEq('pick')) { Gm.mine(x, y); return true; } Gm.msg('Рудная жила. Камень держит её крепко — руками не взять.'); return true; }
     if (TL[t].crystal) { if (Gm.toolEq('pick')) { Gm.setTile(x, y, T.ROCKFLOOR); Gm.give('crystal', 1); Gm.endTurn(6); return true; } Gm.msg('Кристалл. Без кирки не отколоть.'); return true; }
     return false;
   };

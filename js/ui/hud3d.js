@@ -29,8 +29,8 @@
     if (t === T.OUTHOUSE) return ['Зайти', 'нужник'];
     if (t === T.SIGN) return ['Прочесть', 'вывеска'];
     if (TL[t].stall || (m.stalls && m.stalls[i])) return ['Торговать', t === T.COUNTER ? 'стойка' : E.Gm.stallName(m, f.x, f.y)];
-    if (TL[t].ore) return E.Gm.toolEq('pick') ? ['Добыть киркой', 'рудная жила'] : ['Нужна кирка', 'рудная жила — или чары земли, бури, огня'];
-    if (TL[t].crystal) return E.Gm.toolEq('pick') ? ['Отколоть', 'кристалл'] : ['Нужна кирка', 'кристалл'];
+    if (TL[t].ore) return E.Gm.toolEq('pick') ? ['Добыть киркой', 'рудная жила'] : ['Осмотреть', 'рудная жила'];
+    if (TL[t].crystal) return E.Gm.toolEq('pick') ? ['Отколоть', 'кристалл'] : ['Осмотреть', 'кристалл'];
     return ['Использовать', ft && ft.name ? ft.name : TL[t].name];
   }
   UI.focusLabel = () => { const v = verbOf(G.focus); return v ? v[0] + (v[1] ? ': ' + v[1] : '') : null; };
@@ -51,7 +51,6 @@
     if (phone) { drawPhoneBars(ctx, t, v, fpx); drawPhoneLog(ctx, t, v, fpx); const ms = Math.round(Math.min(v.vw, v.vh) * 0.22); UI.hudHits.push({ x: v.vx0 + v.vw - 8 - ms, y: v.vy0 + 8, w: ms, h: ms, fn: () => UI.key({ k: 'map' }) }); }
     // название земли при входе — в любом виде
     drawTitle(ctx, t, v, fpx);
-    drawTips(ctx, t, v, fpx);
     drawPops(ctx, t, v, fpx);
     drawFxRow(ctx, t, v, fpx);
     drawEntFx(ctx, t, v, fpx);
@@ -253,46 +252,6 @@
     }
     ctx.restore();
   }
-  // подписи у того, что можно взять или сломать: жилы, кристаллы, тлеющие стены чар — с подсказкой, чем
-  function drawTips(ctx, t, v, fpx) {
-    const m = G.map, P = G.P, V3 = UI.V3;
-    if (!V3 || !V3.proj || !m || !P || UI.stack.length > 1) return;
-    const ox = m.kind === 'over' ? m.region.x * MW : 0, oz = m.kind === 'over' ? m.region.y * MH : 0;
-    const gAt = (x, z) => (UI.Hgt && UI.Hgt.groundAt ? UI.Hgt.groundAt(x, z) : 0);
-    const R = 7, pick = E.Gm.toolEq('pick'), SC = E.Schools;
-    const blast = SC && G.P.abil.some((id) => { const a = E.D.ab[id]; return a && a.k === 'school' && (a.el === 'earth' || a.el === 'storm' || a.el === 'arcane' || (a.el === 'fire' && a.tier >= 1)) && !SC.why(a); });
-    const found = [];
-    for (let y = Math.max(0, P.y - R); y <= Math.min(m.h - 1, P.y + R); y++) for (let x = Math.max(0, P.x - R); x <= Math.min(m.w - 1, P.x + R); x++) {
-      const i = y * m.w + x, tl = TL[m.tiles[i]];
-      if (!(tl.ore || tl.crystal) || !G.vis[i]) continue;
-      found.push({ x, y, tl, d: Math.hypot(x - P.x, y - P.y) });
-    }
-    if (!found.length) return;
-    found.sort((a, b) => a.d - b.d);
-    ctx.save();
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const f1 = Math.max(10, Math.round(fpx * 0.78)), f2 = Math.max(9, Math.round(fpx * 0.64));
-    const used = [];
-    let n = 0;
-    for (const o of found) {
-      if (n >= 4) break;
-      const wx = ox + o.x + 0.5, wz = oz + o.y + 0.5;
-      const q = V3.proj(wx, gAt(wx, wz) + 1.05, wz);
-      if (!q || q[0] < v.vx0 + 20 || q[0] > v.vx0 + v.vw - 20 || q[1] < v.vy0 + 20 || q[1] > v.vy0 + v.vh - 40) continue;
-      const nm = o.tl.ore ? 'Рудная жила' : 'Кристалл';
-      const how = pick ? 'E — добыть киркой' : o.tl.ore ? (blast ? 'кирка — или разбей чарами' : 'нужна кирка (или чары земли, бури)') : 'нужна кирка';
-      ctx.font = '600 ' + f1 + 'px ' + t.family;
-      const lw = Math.max(ctx.measureText(nm).width, ctx.measureText(how).width * f2 / f1);
-      const r = [q[0] - lw / 2, q[1] - f1, lw, f1 * 2.4];
-      if (used.some((u) => r[0] < u[0] + u[2] && u[0] < r[0] + r[2] && r[1] < u[1] + u[3] && u[1] < r[1] + r[3])) continue;
-      used.push(r); n++;
-      ctx.globalAlpha = Math.max(0.35, 1 - o.d / (R + 1));
-      stroked(ctx, nm, Math.round(q[0]), Math.round(q[1]), o.tl.ore ? '#f0b080' : '#c8b0ff');
-      ctx.font = f2 + 'px ' + t.family;
-      stroked(ctx, how, Math.round(q[0]), Math.round(q[1] + f1 * 1.1), pick ? '#e8dcc0' : '#b0a898', 2.5);
-    }
-    ctx.restore();
-  }
   // внизу: уровень и опыт, под ними — десять ячеек (1–9, 0): заклинания посоха, стрелы или умения
   function drawHotbar(ctx, t, v, fpx) {
     const P = G.P, LO = E.Loadout, phone = !!(UI.phone && UI.phone.on);
@@ -387,7 +346,7 @@
       if (!inView || (d > 220 && !big)) continue;
       if (!seen[g.id] && !kn.regions[g.id]) { seen[g.id] = G.S.time; fresh++; }
     }
-    if (fresh && (P.c.seen_far = (P.c.seen_far || 0) + fresh) && fresh >= 2 && Math.random() < 0.5) E.Gm.msg('Вдали видны новые земли. Они уже на твоей карте.', '#a0b4c8');
+    if (fresh && (P.c.seen_far = (P.c.seen_far || 0) + fresh) && fresh >= 2 && Math.random() < 0.5) E.Gm.msg('Вдали видны новые земли.', '#a0b4c8');
   }
   // метки на компасе: поселения, что ты видел или знаешь
   UI.compassMarks = function () {

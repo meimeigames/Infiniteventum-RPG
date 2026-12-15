@@ -131,7 +131,7 @@
         } else if (c.until < G.S.time) {
           P.contracts.splice(P.contracts.indexOf(c), 1);
           const it = P.inv.find((i) => i.b === 'sealed_letter' && i.cid === c.id); if (it) Gm.removeItem(it);
-          Gm.msg('Срок заказа вышел: «' + c.d.split('.')[0] + '». Листок можно выбросить.', '#a09080');
+          Gm.msg('Срок заказа вышел: «' + c.d.split('.')[0] + '».', '#a09080');
         }
       }
     } catch (e) { /* */ }

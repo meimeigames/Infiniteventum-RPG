@@ -440,7 +440,7 @@
   };
   Life.goodDeed = function () {
     const P = G.P;
-    for (const k in P.eq) { const x = P.eq[k]; if (x && x.b === 'stuck_ring' && !x.freed) { x.freed = 1; Gm.msg('Кольцо вдруг легко скользит по пальцу. Его можно снять. Но удача, кажется, остаётся с ним.', '#c0e0a0'); } }
+    for (const k in P.eq) { const x = P.eq[k]; if (x && x.b === 'stuck_ring' && !x.freed) { x.freed = 1; Gm.msg('Кольцо вдруг легко скользит по пальцу. Но удача, кажется, остаётся с ним.', '#c0e0a0'); } }
     cnt('good_deeds');
   };
 

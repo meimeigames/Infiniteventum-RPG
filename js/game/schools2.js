@@ -233,8 +233,8 @@
     const d = SCH[s];
     if (SC.member(s)) return 'уже в школе';
     if (d.kind === 'unique') return 'этому не учат в башнях';
-    if (d.kind === 'sub') { const p = d.from[0]; return SC.rank(p) >= 1 ? null : 'нужен ранг E в ' + SCH[p].n.replace('Школа', 'школе').replace('Тайная школа', 'Тайной школе'); }
-    if (d.kind === 'mix') { const bad = d.from.filter((p) => SC.rank(p) < 2); return bad.length ? 'нужен ранг D в ' + (bad.length > 1 ? 'школах ' : 'школе ') + bad.map((p) => SCH[p].n.replace('Школа ', '').replace('Тайная школа', 'Тайной')).join(' и ') : null; }
+    if (d.kind === 'sub') { const p = d.from[0]; return SC.rank(p) >= 1 ? null : 'тебе ещё рано'; }
+    if (d.kind === 'mix') { const bad = d.from.filter((p) => SC.rank(p) < 2); return bad.length ? 'тебе ещё рано' : null; }
     return null;
   };
   const baseCount = () => Object.keys(G.P.schools || {}).filter((s) => !SCH[s].kind).length;
@@ -242,7 +242,7 @@
   UI.schoolsScreen = function () {
     const P = G.P;
     UI.list({ title: 'Школы магии', w: 90, name: 'schools',
-      header: () => 'Основных школ — две (вторая — когда в первой ранг C). Ветвь растёт из школы ранга E, смешение — из двух школ ранга D. Тайные школы в башнях не учат.',
+      header: () => 'На стене — гербы школ: основные, их ветви и смешения. Привратник с толстой книгой ждёт, чьё имя в неё вписать.',
       items: () => {
         const out = [];
         for (const s of BASE) {

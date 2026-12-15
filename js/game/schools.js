@@ -162,16 +162,16 @@
     const r0 = SC.rank(s);
     P.schools[s] += n;
     const r1 = SC.rank(s);
-    if (r1 > r0) Gm.msg(SCH[s].n + ': ранг ' + TIERS[r1] + '. Заклинания ранга ' + TIERS[r1] + ' можно учить в башне магов.', SCH[s].c);
+    if (r1 > r0) Gm.msg(SCH[s].n + ': ранг ' + TIERS[r1] + '.', SCH[s].c);
   };
   // можно ли колдовать
   SC.why = function (a) {
     const P = G.P;
     if (!a || a.k !== 'school') return null;
-    if (!SC.member(a.school)) return 'нужно вступить в ' + SCH[a.school].n.toLowerCase().replace('школа', 'школу');
+    if (!SC.member(a.school)) return 'чары чужой школы не слушаются';
     const w = staffInHand();
     const st = SC.staffTier(w);
-    if (a.tier > Math.max(0, st)) return 'нужен посох ранга ' + TIERS[a.tier] + ' или выше';
+    if (a.tier > Math.max(0, st)) return 'посох не держит таких чар';
     return null;
   };
   function staffInHand() { const P = G.P; for (const h of ['hand', 'off']) { const w = P.eq[h]; if (w && (STAFF_TIER[w.b] != null || /staff|wand/.test(w.b))) return w; } return null; }
@@ -501,7 +501,7 @@
       Gm.cnt('burned');
     } else if (a.el === 'ice' && (t === T.WATER || t === T.SHALLOW) && strong) {
       Gm.setTile(x, y, T.ICE, m);
-      if (!SC._iceMsg || performance.now() - SC._iceMsg > 3000) { SC._iceMsg = performance.now(); Gm.msg('Вода схватывается льдом — по нему можно пройти.', '#a0e0ff'); }
+      if (!SC._iceMsg || performance.now() - SC._iceMsg > 3000) { SC._iceMsg = performance.now(); Gm.msg('Вода схватывается льдом.', '#a0e0ff'); }
     } else if ((a.el === 'earth' || a.el === 'storm' || (a.el === 'fire' && a.tier >= 1) || a.el === 'arcane') && tl.ore && strong && d < 1.2) {
       Gm.setTile(x, y, T.ROCKFLOOR, m);
       m.items.push({ x, y, it: E.Items.make('iron_ore') });
@@ -582,7 +582,7 @@
   UI.schoolsScreen = function () {
     const P = G.P;
     UI.list({ title: 'Школы магии', w: 84, name: 'schools',
-      header: () => 'Чтобы колдовать чары школы, надо в неё вступить. Вступление — 30 монет; ' + (P.cls === 'mage' ? 'магу по пути — бесплатно. ' : '') + 'Вторая школа — когда в первой будет ранг C. При вступлении — одно случайное заклинание ранга F.',
+      header: () => 'На стене — гербы школ, у каждой свой цвет и знак. Привратник с толстой книгой ждёт, чьё имя в неё вписать.',
       items: () => Object.keys(SCH).map((s) => {
         const d = SCH[s], mem = SC.member(s), r = SC.rank(s);
         const nMem = Object.keys(P.schools || {}).length;
@@ -595,7 +595,7 @@
   UI.schoolLearn = function () {
     const P = G.P;
     UI.list({ title: 'Заклинания школ', w: 96, name: 'slearn',
-      header: () => 'Учит старший маг. Нужен ранг школы не ниже ранга заклинания. Посох (в руке): ' + (staffInHand() ? E.Items.name(staffInHand()) + ' — до ранга ' + TIERS[SC.staffTier(staffInHand())] : 'нет — только F') + '.',
+      header: () => 'Старший маг листает свитки и косится на твои руки — и на то, что в них.',
       items: () => {
         const out = [];
         for (const s of Object.keys(P.schools || {})) for (const x of SP[s]) {

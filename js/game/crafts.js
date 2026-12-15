@@ -61,7 +61,7 @@
         // не вышло: пропадает часть первого материала, полдела времени
         const b0 = Object.keys(need)[0], lost = Math.max(1, Math.floor(need[b0] / 2));
         Gm.take(b0, lost);
-        Gm.msg('Испорчено. Пропало: ' + nm(b0).toLowerCase() + ' ×' + lost + '. Остальное цело — попробуй снова.', '#e09070');
+        Gm.msg('Испорчено. Пропало: ' + nm(b0).toLowerCase() + ' ×' + lost + '. Остальное цело.', '#e09070');
         Gm.endTurn(Math.max(1, hrs) * 3);
         return;
       }

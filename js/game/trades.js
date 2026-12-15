@@ -240,7 +240,7 @@
     if (k === 'grow') { const left = Math.ceil((SEEDS[c.s].days * 1440 - (G.S.time - c.t)) / 1440); Gm.msg('Всходы ещё зелёные (' + SEEDS[c.s].w + '). Созреет через ' + left + ' ' + U.plural(left, 'день', 'дня', 'дней') + '.', '#a0c090'); return true; }
     if (k === 'sow') return sow(x, y);
     if (k === 'till') return till(x, y);
-    if (k === 'foreign') { Gm.msg('Чужое поле. Сеять можно на своей ферме — или вскопай лопатой землю за околицей.', '#c0a080'); return true; }
+    if (k === 'foreign') { Gm.msg('Чужое поле.', '#c0a080'); return true; }
     return false;
   };
   // «E»: сначала люди, вещи и очевидное — потом земля под ногами и рядом

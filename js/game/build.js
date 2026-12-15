@@ -69,7 +69,7 @@
     const gnd = groundOf(m);
     for (let y = r.y; y < r.y + H0; y++) for (let x = r.x; x < r.x + W0; x++) if (!TL[m.tiles[y * m.w + x]].walk) Gm.setTile(x, y, gnd);
     for (const [x, y] of [[r.x, r.y], [r.x + W0 - 1, r.y], [r.x, r.y + H0 - 1], [r.x + W0 - 1, r.y + H0 - 1]]) Gm.setTile(x, y, T.SCAFFOLD);
-    Gm.msg('Ты разметил[|а] участок: колышки по углам, бечёвка между ними. Подойди к лесам на углу — и за работу.', '#e0d0a0');
+    Gm.msg('Ты разметил[|а] участок: колышки по углам, бечёвка между ними.', '#e0d0a0');
     Gm.cnt('build_started');
     Gm.endTurn(10);
   };
@@ -103,7 +103,7 @@
       if (!r || !r.ok) {
         // неудача: часть припасов пропала
         for (const b in st.need) Gm.take(b, Math.ceil(st.need[b] * 0.25));
-        Gm.msg('Бревно соскользнуло, гвозди погнулись. Часть припасов — в щепу. Попробуй ещё раз.', '#e0a070');
+        Gm.msg('Бревно соскользнуло, гвозди погнулись. Часть припасов — в щепу.', '#e0a070');
         Gm.endTurn(20);
         return;
       }

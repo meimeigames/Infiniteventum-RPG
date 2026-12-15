@@ -368,7 +368,7 @@
     if (P.paths.includes(cid)) return;
     P.paths.push(cid);
     if (!P.cls) { Gm.setClass(cid); Gm.popup('…', 'Что-то в тебе изменилось. Ты чувствуешь это так же ясно, как голод или холод.\n\nТы — ' + D.classes[cid].n + '.\n\n«' + D.classes[cid].d + '»'); }
-    else Gm.popup('…', 'Что-то в тебе изменилось. Перед тобой открылся иной путь.\n\n«' + D.classes[cid].d + '»\n\n(Путь можно принять в окне персонажа.)');
+    else Gm.popup('…', 'Что-то в тебе изменилось. Перед тобой открылся иной путь.\n\n«' + D.classes[cid].d + '»');
   };
   Gm.checkClasses = function () {
     const P = G.P;

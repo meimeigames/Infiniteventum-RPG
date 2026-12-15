@@ -255,7 +255,7 @@
         d.tryDay = day();
         const P = G.P, ch = 0.25 + (P.st.int || 5) * 0.06;
         if (rnd() < ch) { d.solved = 1; text = d.plain; cnt('ciphers'); Gm.xp(25); after.push('Ты разгадал[|а]: слова написаны задом наперёд! Теперь ясно, о чём речь.'); Docs.addCache(d, 'cipher'); }
-        else after.push('Ты бьёшься над буквами, но смысл ускользает. Попробуй завтра.');
+        else after.push('Ты бьёшься над буквами, но смысл ускользает.');
       }
     } else if (d.k === 'cache' && first) {
       Docs.addCache(d, 'note'); after.push('Похоже, тайник правда есть: ' + d.place + '.');

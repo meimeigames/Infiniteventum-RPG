@@ -159,10 +159,10 @@
     const P = G.P;
     UI.list({
       title: 'Библиотека', w: 80, name: 'tlearn',
-      header: () => 'Книги заклинаний. Учит хранитель — за плату, и если хватит Разума (сейчас ' + ((P.st && P.st.int) || 5) + '). Кошелёк: ' + Gm.purseStr() + '.',
+      header: () => 'Книги заклинаний на цепях. Хранитель смотрит на тебя поверх очков: поймёшь ли. Кошелёк: ' + Gm.purseStr() + '.',
       items: () => learnable().map((id) => {
         const a = D.ab[id], pr = priceLearn(a), ni = needInt(a), can = P.gold >= pr && ((P.st && P.st.int) || 5) >= ni;
-        return { t: a.n + ' — ' + a.d, r: Gm.money(pr, true) + ' · Р' + ni, disabled: !can, c: '#c8b0ff', f: () => {
+        return { t: a.n + ' — ' + a.d, r: Gm.money(pr, true), disabled: !can, c: '#c8b0ff', f: () => {
           P.gold -= pr; Gm.learnAb(id); Gm.cnt('spells_learned');
           Gm.msg('Ты выучиваешь «' + a.n + '». Строки ещё долго горят перед глазами.', '#c8b0ff');
           return 'keep';
@@ -175,7 +175,7 @@
     const P = G.P;
     UI.list({
       title: 'Мастерская чар — усиление', w: 80, name: 'tupg',
-      header: () => 'Каждая ступень: сила +20%, дух −8%, через ступень — дальше, больше целей и короче ожидание. Кошелёк: ' + Gm.purseStr() + ' · осколков маны: ' + Gm.count('mana_shard') + '.',
+      header: () => 'Круг из рун на столе тихо гудит. Мастер чар разминает пальцы. Кошелёк: ' + Gm.purseStr() + ' · осколков маны: ' + Gm.count('mana_shard') + '.',
       items: () => P.abil.filter((id) => isSpell(D.ab[id])).concat(['sv_missile', 'sv_ember', 'sv_rime', 'sv_spark'].filter((id) => D.ab[id] && !P.abil.includes(id))).map((id) => {
         const a = D.ab[id], lv = lvOf(id), max = lv >= 5;
         const gold = 50 * (lv + 1) * (lv + 1), sh = lv;
@@ -188,13 +188,13 @@
           return 'keep';
         } };
       }),
-      empty: 'Ты не знаешь ни одного заклинания. Начни с библиотеки.',
+      empty: 'Тебе нечего сюда принести — ты не знаешь ни одного заклинания.',
     });
   };
   // создать: стихия → форма → свойство
   UI.towerCreate = function () {
     const P = G.P;
-    if (((P.st && P.st.int) || 5) < 6) { UI.popup('Мастерская чар', 'Хранитель качает головой: «Чтобы сплести своё заклинание, нужен Разум хотя бы 6. Почитай книги, приходи потом.»'); return; }
+    if (((P.st && P.st.int) || 5) < 6) { UI.popup('Мастерская чар', 'Хранитель качает головой: «Рано тебе. Своё плетение не для пустой головы.»'); return; }
     UI.list({ title: 'Своё заклинание — стихия', w: 60, items: ELS.map((el) => ({ t: el.n.replace(/ая$/, 'ая') + ' — ' + el.d, c: el.c, f: () => { UI.pop(); pickForm(el); return 'keep'; } })) });
     function pickForm(el) {
       UI.list({ title: 'Своё заклинание — форма', w: 60, items: FORMS.map((fm) => ({ t: U.cap(fm.n) + ' — ' + fm.d, c: el.c, f: () => { UI.pop(); pickMod(el, fm); return 'keep'; } })) });
@@ -208,7 +208,7 @@
           P.gold -= pr; Gm.take('mana_shard', sh);
           const a = MG.create(el.id, fm.id, md.id);
           UI.pop();
-          UI.popup('Новое заклинание', 'Руны вспыхивают, сплетаются — и гаснут у тебя на ладони. Ты знаешь новое заклинание: «' + a.n + '». ' + a.d + ' Дух: ' + a.cost + ', ожидание: ' + a.cd + '. Его можно взять в посох (цифры) или вызвать из умений (K).');
+          UI.popup('Новое заклинание', 'Руны вспыхивают, сплетаются — и гаснут у тебя на ладони. Ты знаешь новое заклинание: «' + a.n + '». ' + a.d + ' Дух: ' + a.cost + ', ожидание: ' + a.cd + '.');
           return 'keep';
         } };
       }) });

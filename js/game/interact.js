@@ -456,7 +456,7 @@
         if ((S.studied[key] || -1e9) < G.S.time - 1440) {
           S.studied[key] = G.S.time;
           if (rnd() < 0.25 + (int - 5) * 0.07 + ((P.st && P.st.luck) || 5) * 0.01) { Gm.learnItem(it); L.push('{#a0d0a0|Ты понимаешь, для чего эта вещь и что она умеет.}'); }
-          else L.push('Что она умеет — пока не понять. Завтра можно посмотреть снова.');
+          else L.push('Что она умеет — пока не понять.');
         }
         const keys = Object.keys(S.studied); if (keys.length > 300) for (const k of keys.slice(0, 100)) delete S.studied[k];
       }

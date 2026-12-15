@@ -54,7 +54,7 @@
       if (parts.length) L.push('Что делает: ' + parts.join(', ') + '.');
     } else {
       const hasUse = it.dmg || it.def || it.warm || it.mods || base.food || base.heal || base.eff || base.cure || base.mp || it.art || it.uq != null;
-      if (hasUse) L.push('Что эта вещь делает — ты пока не знаешь. Попробуй — или спроси знающего.');
+      if (hasUse) L.push('Что эта вещь делает — ты пока не знаешь.');
     }
     L.push('Вес ' + (Math.round((it.w || 0) * (it.q || 1) * 10) / 10) + (it.mw ? ', износ ' + Math.max(0, Math.round(100 - 100 * it.wr / it.mw)) + '%' : '') + (it.v ? ', цена около ' + Gm.money(it.v, true) : ''));
     if (it.hist && known) L.push(it.hist[0]);

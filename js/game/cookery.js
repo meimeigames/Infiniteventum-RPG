@@ -413,7 +413,7 @@
     const known = Object.keys((P.known && P.known.dishes) || {});
     if (known.length) items.push({ t: 'Что я уже готовил (' + known.length + ')', f: () => { Gm.popup('Поваренная память', known.map((k) => '• ' + k + ' — ' + P.known.dishes[k]).join('\n')); return 'keep'; } });
     items.push({ t: 'Погреть руки у огня', f: () => { UI.pop(); Gm.msg('Ты греешь руки у огня.'); Gm.endTurn(1); return 'keep'; } });
-    UI.list({ title: oven ? 'Печь' : 'Огонь', header: 'Любую еду можно смешать: от двух до четырёх продуктов, трав и воды.', items });
+    UI.list({ title: oven ? 'Печь' : 'Огонь', header: 'Огонь ровный. Что положить в котёл?', items });
   };
   function roastAll() {
     play({ type: 'hold', title: 'Жарка', hint: 'Держи жар ровным: зажми — раздуть угли, отпусти — притушить. Мясо — в окошке.', scene: 'roast', col: '#ffb060', zone: 0.32, speed: 0.75, rate: 1.25 }, 'cooked', (r) => {
@@ -461,7 +461,7 @@
       }
       return out;
     };
-    UI.list({ title: (oven ? 'Печь' : 'Котелок') + ' — что смешать', header: 'Сочетания узнаются, когда приготовишь. Вода — для похлёбки, каши и отвара.', items });
+    UI.list({ title: (oven ? 'Печь' : 'Котелок') + ' — что смешать', header: 'Что выйдет — узнаешь, когда приготовишь.', items });
   };
   function cookMix(list, oven) {
     const need = {};
