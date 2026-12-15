@@ -2,7 +2,7 @@
   "name": "infiniteventum",
   "productName": "Infiniteventum",
   "version": "1.2.0",
-  "description": "RPG с живым открытым миром, который никогда ничего не объясняет.",
+  "description": "RPG с живым открытым миром, который живёт сам по себе.",
   "author": "AbyzeR-1337",
   "private": true,
   "main": "desktop/main.js",

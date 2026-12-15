@@ -179,7 +179,7 @@
     ctx.save(); ctx.globalAlpha = fadeIn;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = Math.round(ch * 0.95) + 'px "JetBrains Mono", monospace'; ctx.fillStyle = 'rgba(232,222,206,0.72)';
-    ctx.fillText(o.sub, W / 2, subY);
+    if (o.sub) ctx.fillText(o.sub, W / 2, subY);
     // кнопки меню: одна из ста раскладок (js/ui/menulay.js)
     if (o.lay) { ctx.restore(); o.lay(ctx, W, H); return; }
     // строки меню: без плашек — тонкий свет под выбранной и звёздочки по бокам

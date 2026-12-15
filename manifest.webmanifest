@@ -1,7 +1,7 @@
 {
   "name": "Infiniteventum",
   "short_name": "Infiniteventum",
-  "description": "RPG с живым открытым миром, который никогда ничего не объясняет.",
+  "description": "RPG с живым открытым миром, который живёт сам по себе.",
   "lang": "ru",
   "start_url": "./index.html",
   "scope": "./",

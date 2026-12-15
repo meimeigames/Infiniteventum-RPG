@@ -909,7 +909,6 @@
         const y0 = Math.max(1, Math.floor(t.rows / 2) - 9);
         const x0 = Math.max(0, Math.floor((t.cols - lw) / 2));
         LOGO.forEach((l, k) => { for (let i = 0; i < l.length; i++) if (l[i] !== ' ') t.put(x0 + i + (k === 1 ? 3 : 0), y0 + 2 + k, l[i], k === 1 ? U.mixc('#efe6da', '#d8c8b0', i / l.length) : '#a89c8c'); });
-        t.center(y0 + 9, '«Мир, который никогда ничего не объясняет.»', COL.dim);
         const it = s.items();
         s.it = it;
         s.sel = U.clamp(s.sel, 0, it.length - 1);
@@ -956,7 +955,7 @@
           t.text(cx, t.rows - 1, cap, '#8a8090');
           t.hot(cx, t.rows - 1, cap.length, 1, () => { E.MenuBg.next(); ML.next(); s.t0 = performance.now() - 1500; UI.render(); });
         }
-        t.under = (ctx, T) => E.Skin.title(ctx, T, { bx: 0, bw: 0, rows: [], now: o.now, t0: s.t0, sub: '«Мир, который никогда ничего не объясняет.»', lay: (c) => ML.draw(c, o) });
+        t.under = (ctx, T) => E.Skin.title(ctx, T, { bx: 0, bw: 0, rows: [], now: o.now, t0: s.t0, sub: '', lay: (c) => ML.draw(c, o) });
       },
       // прежнее меню столбиком (если модуль раскладок не загрузился)
       drawOld(t) {
@@ -974,7 +973,7 @@
           const ii = i;
           t.hot(bx, y, bw, 1, () => { s.sel = ii; it[ii].f(); UI.render(); });
         });
-        t.under = (ctx, T) => E.Skin.title(ctx, T, { bx, bw, rows, now: performance.now(), t0: s.t0, sub: '«Мир, который никогда ничего не объясняет.»' });
+        t.under = (ctx, T) => E.Skin.title(ctx, T, { bx, bw, rows, now: performance.now(), t0: s.t0, sub: '' });
       },
       key(c) {
         const n = s.it ? s.it.length : 1;
