@@ -101,7 +101,13 @@
     if (m.kind === 'over') {
       const rid = ty * C.WS + tx;
       const v = E.Sim.variant(rid);
-      if (v === null) { Gm.msg('Впереди — стена серого тумана. Дальше пути нет. Пока.', '#a0a0b0'); return; }
+      if (v === null) {
+        // упёрся в туман: сказать раз, а не на каждый шаг в стену
+        const now = Date.now();
+        if (!Gm._fogSaid || Gm._fogSaid.rid !== rid || now - Gm._fogSaid.t > 20000) Gm.msg('Впереди — стена серого тумана. Дальше пути нет. Пока.', '#a0a0b0');
+        Gm._fogSaid = { rid, t: now };
+        return;
+      }
       key = 'o:' + tx + ':' + ty + (v ? ':' + v : '');
       P.lastOver = { key: m.key, x: P.x, y: P.y };
     } else key = 'dim:' + m.dimName + ':' + tx + ':' + ty;

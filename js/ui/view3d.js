@@ -1220,6 +1220,49 @@
     return { a: new Float32Array(a), n, kind, dens: 0.03 + I * 0.05, col, flash };
   }
 
+  // ---------- стена серого тумана: край земель, которых сейчас нет (ночные земли днём) ----------
+  // такой кусок не грузится — без стены на его месте зияла бы дыра, а вода обрывалась бы «стеклом».
+  // Стена стоит по границе с видимой землёй: три слоя клубов, от воды/земли и высоко вверх.
+  const FOGW = { key: '', a: null, n: 0 };
+  function fogWall(m) {
+    if (!m || m.kind !== 'over') return null;
+    const shown = (rx, ry) => rx >= 0 && ry >= 0 && rx < C.WS && ry < C.WS && ((rx === m.region.x && ry === m.region.y) || regionKey(rx, ry) !== null);
+    const gone = (rx, ry) => rx >= 0 && ry >= 0 && rx < C.WS && ry < C.WS && !shown(rx, ry);
+    const list = wanted().filter((o) => gone(o.rx, o.ry));
+    if (!list.length) return null;
+    const key = m.key + '|' + RO[0] + ',' + RO[1] + '|' + list.map((o) => o.rx + ':' + o.ry).join(',');
+    if (FOGW.key === key) return FOGW.n ? FOGW : null;
+    const a = [];
+    // сторона куска (rx,ry), что смотрит на видимого соседа: dx,dy — куда сосед
+    const side = (rx, ry, dx, dy) => {
+      if (!shown(rx + dx, ry + dy)) return;
+      const horiz = dy !== 0, len = horiz ? MW : MH;
+      // линия границы в общих клетках и шаг внутрь тумана
+      const bx = dx > 0 ? (rx + 1) * MW : rx * MW, bz = dy > 0 ? (ry + 1) * MH : ry * MH;
+      const ox = -dx, oz = -dy;
+      // концы стены, где туман дальше не тянется, — тают, а не обрываются ребром коробки
+      const endA = !gone(rx + (horiz ? -1 : 0), ry + (horiz ? 0 : -1)), endB = !gone(rx + (horiz ? 1 : 0), ry + (horiz ? 0 : 1));
+      const fadeAt = (k) => Math.min(1, endA ? 0.25 + k / 5 : 1, endB ? 0.25 + (len - k) / 5 : 1);
+      for (let k = 0; k < len; k++) {
+        const x0 = horiz ? rx * MW + k : bx, z0 = horiz ? bz : ry * MH + k;
+        const x1 = horiz ? x0 + 1 : x0, z1 = horiz ? z0 : z0 + 1;
+        // земля по видимую сторону — низ стены ниже её и ниже воды
+        const g0 = HGT.groundAt(x0 + dx * 0.5 + (horiz ? 0 : 0), z0 + dy * 0.5), g1 = HGT.groundAt(x1 + dx * 0.5, z1 + dy * 0.5);
+        for (let l = 0; l < 3; l++) {
+          const off = 0.15 + l * 1.4, top = Math.max(g0, g1, SEA) + 14 + l * 4;
+          const X0 = x0 + ox * off - RO[0], Z0 = z0 + oz * off - RO[1], X1 = x1 + ox * off - RO[0], Z1 = z1 + oz * off - RO[1];
+          const y0 = Math.min(g0, SEA) - 3, y1 = Math.min(g1, SEA) - 3;
+          const u0 = (horiz ? x0 : z0) + l * 17.3, u1 = u0 + 1, L = 1 - l * 0.22, a0 = L * fadeAt(k), a1 = L * fadeAt(k + 1);
+          a.push(X0, y0, Z0, u0, y0, l, 4, a0, X1, y1, Z1, u1, y1, l, 4, a1, X1, top, Z1, u1, top, l, 4, a1,
+            X0, y0, Z0, u0, y0, l, 4, a0, X1, top, Z1, u1, top, l, 4, a1, X0, top, Z0, u0, top, l, 4, a0);
+        }
+      }
+    };
+    for (const o of list) { side(o.rx, o.ry, 1, 0); side(o.rx, o.ry, -1, 0); side(o.rx, o.ry, 0, 1); side(o.rx, o.ry, 0, -1); }
+    FOGW.key = key; FOGW.a = new Float32Array(a); FOGW.n = a.length / 8; FOGW.ver = (FOGW.ver || 0) + 1;
+    return FOGW.n ? FOGW : null;
+  }
+
   // ============================================================
   // Кадр
   // ============================================================
@@ -1632,6 +1675,15 @@
       if (!pr && pf && PS.I > 0 && !PS.kind) PS.kind = pf[0];
       if (PS.I > 0.01 && PS.kind && P3.rainOk()) rain = rainMesh(now, cam, m, gox, goz, PS.kind, PS.I, sky, flash);
     }
+    // стена тумана — цвет от неба: днём светло-серая, к ночи темнеет
+    let fogw = null;
+    if (m.kind === 'over' && P3.rainOk()) {
+      const fw = fogWall(m);
+      if (fw) {
+        const day = U.clamp((sky.amb[0] + sky.amb[1] + sky.amb[2]) / 1.1, 0.12, 1);
+        fogw = { a: fw.a, n: fw.n, ver: fw.ver, kind: 4, dens: 0, flash: 0, col: [0.6, 0.61, 0.64].map((c, i) => (c * 0.75 + sky.hor[i] * 0.25) * (0.3 + 0.6 * day)) };
+      }
+    }
     if (m.outdoor && !m.dimName && !inside && !P3.rainOk()) {
       if (w === 'rain') wx = { kind: 1, dens: 0.08, col: [0.65, 0.72, 0.9] };
       else if (w === 'storm') wx = { kind: 1, dens: 0.14, col: [0.7, 0.75, 0.95] };
@@ -1684,7 +1736,7 @@
     // своё тело: видно, когда смотришь вниз (js/ui/body_gl.js)
     const BG = FX3.body !== 0 && UI.bodyGL ? UI.bodyGL(now, { cam, moving: pmov, walked, skyK: skyKAt(P.x, P.y) }) : null;
     const frame = {
-      w: fw, h: fh, time: now / 1000, cam, sky, lights, meshes: fm, bills, dyn, wx, rain, near, hide, hideK, wet: wetOf(m, sT),
+      w: fw, h: fh, time: now / 1000, cam, sky, lights, meshes: fm, bills, dyn, wx, rain, fogw, near, hide, hideK, wet: wetOf(m, sT),
       hand: HG ? HG.list : null, handDyn: HG ? HG.dyn : null, handSkyOff: HG ? HG.skyOff : 0, hand25: FX3.hand === 3,
       // своё тело и то, что стоит перед тобой в мире (блюдо, пустая посуда) — с обычной глубиной
       body: BG || (HG && HG.world && HG.world.length) ? (BG ? BG.list : []).concat(HG && HG.world ? HG.world : []) : null, bodyDyn: BG ? BG.dyn : null, bodySkyOff: BG ? BG.skyOff : 0,

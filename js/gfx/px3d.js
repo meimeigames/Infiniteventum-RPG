@@ -441,8 +441,20 @@ void main(){ vU = aU; vK = aK; vA = aA; vD = length(aP - uCam); gl_Position = uV
 varying vec3 vU; varying float vK; varying float vA; varying float vD;
 uniform float uTime; uniform float uKind; uniform vec3 uCol; uniform float uDens; uniform float uFlash;
 float h1(float n){ return fract(sin(n*127.1)*43758.5453); }
+float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0 - 2.0*f); float a = h1(i.x + i.y*57.0), b = h1(i.x + 1.0 + i.y*57.0), c = h1(i.x + (i.y + 1.0)*57.0), d = h1(i.x + 1.0 + (i.y + 1.0)*57.0); return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
 void main(){
   float a = 0.0;
+  if (vK > 3.5) {
+    // стена тумана: клубы медленно ползут вдоль и вверх, у подножия — плотнее, к верху тает
+    vec2 q = vec2(vU.x*0.32 + uTime*0.05*(1.0 + vU.z*0.4), vU.y*0.28 - uTime*0.03);
+    float c = n2(q)*0.5 + n2(q*2.1 + 7.3)*0.3 + n2(q*4.3 - 3.1)*0.2;
+    a = (0.45 + c*0.55)*vA;
+    a *= 1.0 - smoothstep(6.0, 16.0 + vU.z*4.0, vU.y + c*4.0);
+    a *= smoothstep(0.6, 2.4, vD);
+    if (a < 0.01) discard;
+    gl_FragColor = vec4(uCol*(0.8 + c*0.35), a);
+    return;
+  }
   if (vK > 0.5) {
     // брызги: капля ударила — венчик разлетается и гаснет
     vec2 q = vec2(vU.x*2.0 - 1.0, vU.y);
@@ -1147,19 +1159,26 @@ void main(){
     }
     unbind(L);
     // ---------- осадки в мире: прозрачные столбы, глубину не пишут ----------
-    if (f.rain && f.rain.n && S.rain) {
+    // стена тумана у края земель — тем же прозрачным проходом; буфер меняется, только когда стена другая
+    for (const R of [f.fogw, f.rain]) {
+    if (!(R && R.n && S.rain)) continue;
       gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false);
       L = S.rain; gl.useProgram(L.p);
-      gl.bindBuffer(gl.ARRAY_BUFFER, S.rainBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, f.rain.a instanceof Float32Array ? f.rain.a : new Float32Array(f.rain.a), gl.DYNAMIC_DRAW);
+      if (R === f.fogw) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, S.fogBuf || (S.fogBuf = gl.createBuffer()));
+        if (S.fogVer !== R.ver) { gl.bufferData(gl.ARRAY_BUFFER, R.a, gl.STATIC_DRAW); S.fogVer = R.ver; }
+      } else {
+        gl.bindBuffer(gl.ARRAY_BUFFER, S.rainBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, R.a instanceof Float32Array ? R.a : new Float32Array(R.a), gl.DYNAMIC_DRAW);
+      }
       const RS = 8 * 4;
       gl.enableVertexAttribArray(L.a.aP); gl.vertexAttribPointer(L.a.aP, 3, gl.FLOAT, false, RS, 0);
       gl.enableVertexAttribArray(L.a.aU); gl.vertexAttribPointer(L.a.aU, 3, gl.FLOAT, false, RS, 12);
       gl.enableVertexAttribArray(L.a.aK); gl.vertexAttribPointer(L.a.aK, 1, gl.FLOAT, false, RS, 24);
       gl.enableVertexAttribArray(L.a.aA); gl.vertexAttribPointer(L.a.aA, 1, gl.FLOAT, false, RS, 28);
       gl.uniformMatrix4fv(L.u.uVP, false, mat); gl.uniform3f(L.u.uCam, ex, ey, ez);
-      gl.uniform1f(L.u.uTime, f.time); gl.uniform1f(L.u.uKind, f.rain.kind); gl.uniform3fv(L.u.uCol, f.rain.col); gl.uniform1f(L.u.uDens, f.rain.dens); gl.uniform1f(L.u.uFlash, f.rain.flash || 0);
-      gl.drawArrays(gl.TRIANGLES, 0, f.rain.n);
+      gl.uniform1f(L.u.uTime, f.time); gl.uniform1f(L.u.uKind, R.kind); gl.uniform3fv(L.u.uCol, R.col); gl.uniform1f(L.u.uDens, R.dens); gl.uniform1f(L.u.uFlash, R.flash || 0);
+      gl.drawArrays(gl.TRIANGLES, 0, R.n);
       unbind(L);
       gl.depthMask(true); gl.disable(gl.BLEND);
     }
