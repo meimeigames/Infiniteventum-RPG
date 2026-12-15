@@ -39,7 +39,7 @@
     };
     for (const st of Wd.settlements) {
       const pop = st.lazy ? st.pop0 : st.npcs.length;
-      s.sett.push({ stock: { food: pop * 25 + 40, iron: st.b.mine ? 20 : 4, wood: 30, herbs: 10, weapons: Math.ceil(pop * 0.2) + 2 }, famine: 0, destroyed: 0, fac: st.fac, plague: 0, unrest: 0, rep: 0, mineDead: 0, raided: 0 });
+      s.sett.push({ stock: { food: pop * 25 + 40, iron: st.b.mine ? 20 : 4, wood: 30, herbs: 10, weapons: Math.ceil(pop * 0.2) + 2 }, famine: 0, destroyed: 0, pop0: pop, fac: st.fac, plague: 0, unrest: 0, rep: 0, mineDead: 0, raided: 0 });
     }
     const rr = U.rng(Wd.seed, 'rel');
     for (const f of Wd.factions) {
@@ -53,7 +53,7 @@
   // Кэши, не сохраняются
   Sim.prepare = function () {
     const Wd = W(), Sd = S();
-    Sim.alive = new Uint8Array(Wd.npcs.length + 20000);
+    Sim.alive = new Uint8Array(Wd.npcs.length + Math.max(20000, Sd.newNpc.length * 2));
     Sim.base = Wd.npcs.length;
     Sim.settAlive = Wd.settlements.map(() => []);
     Sim.jobs = Wd.settlements.map(() => ({}));
@@ -71,6 +71,8 @@
     };
     for (const n of Wd.npcs) add(n);
     for (const n of Sd.newNpc) add(n);
+    // облик выросших детей (и в старых сохранениях, где у всех них было «ребёнок»)
+    for (const n of Sd.newNpc) Sim.growLook(n);
     Sim.addLive = add;
     // незаселённые поселения (большой мир): число людей и ремёсел — ожидаемое, пока туда не придёшь
     Sim.virt = {};
@@ -514,8 +516,14 @@
       }
       // рождения
       if (!ss.famine && !ss.plague && st.type !== 'vanish' && st.type !== 'farm') {
-        const pb = arr.length * 0.000125 * (ss.stock.food > arr.length * 30 ? 1.4 : 1);
+        // после войн, мора и голода село отстраивается: чем больше людей потеряно против прежнего, тем чаще рождаются дети
+        // (прежнее число запоминается при первом взгляде — старые сохранения получают его как есть)
+        if (!ss.pop0) ss.pop0 = Math.max(arr.length, 1);
+        const lack = Math.max(0, 1 - arr.length / ss.pop0);
+        const pb = arr.length * 0.000125 * (ss.stock.food > arr.length * 30 ? 1.4 : 1) * Math.min(4, 1 + lack * 6);
         if (r.next() < pb) birth(st.id, r);
+        // опустевший город заселяют пришлые: беженцы, батраки, вдовы из сожжённых сёл, искатели доли
+        if (lack > 0.08 && arr.length && r.next() < Math.min(0.5, lack * 0.6)) settler(st.id, r);
       }
     }
     // взросление — раз в год
@@ -524,6 +532,7 @@
         if (s.sett[st.id].destroyed) continue;
         for (const id of Sim.settAlive[st.id]) {
           const a = Sim.age(id);
+          if (id >= Sim.base) Sim.growLook(Sim.npc(id));
           if (a === 14 && Sim.job(id) === 'child') {
             const need = ['smith', 'farmer', 'fisher', 'miner', 'guard', 'baker', 'herbalist'].find((j) => (j === 'smith' ? st.b.smith : j === 'fisher' ? st.b.dock : j === 'miner' ? st.b.mine : j === 'guard' ? st.b.guard : true) && !Sim.jobCount(st.id, j));
             Sim.setJob(id, need || r.pick(['farmer', 'laborer', 'farmer', 'weaver']));
@@ -531,6 +540,11 @@
         }
       }
     }
+  }
+  // место под новых жителей: родившихся и пришлых за долгую жизнь мира может стать больше заложенного
+  function roomFor(id) {
+    if (id < Sim.alive.length) return;
+    const a = new Uint8Array(Math.max(id + 1, Sim.alive.length * 2)); a.set(Sim.alive); Sim.alive = a;
   }
   function birth(sid, r) {
     const s = S(), Wd = W();
@@ -544,10 +558,42 @@
     const id = Sim.base + s.newNpc.length;
     const n = { id, first: r.pick(sex === 'm' ? N.male : N.female), sur: sex === 'm' ? sur : N.femSur(sur), sex, born: s.time, age: 0, job: 'child', sett: sid, house: mom.house, fam: [mom.id].concat(dad ? [dad.id] : []), friends: [], enemies: [], traits: r.sample(D.traitIds, 2), fear: r.int(0, D.fears.length - 1), habit: r.int(0, D.habits.length - 1), col: '#d0c0b0', look: (sex === 'm' ? 'младенец' : 'младенец') + ', завёрнутый в пелёнки', lvl: 1 };
     s.newNpc.push(n);
+    roomFor(id);
     Sim.alive[id] = 1;
     arr.push(id);
     Sim.jobs[sid].child = (Sim.jobs[sid].child || 0) + 1;
   }
+  // пришлый житель: взрослый, с ремеслом, которого здесь не хватает; живёт в сохранении, как и родившиеся
+  const SETTLER_LOOK = {
+    m: ['пришлый, с котомкой за плечами и стоптанными сапогами', 'загорелый батрак в залатанной рубахе', 'беженец с обожжёнными руками', 'худой парень с посохом и в дорожном плаще'],
+    f: ['пришлая, с узлом на плече и в запылённом платке', 'вдова в тёмном, с дорожной сумой', 'беженка с усталыми глазами и косой под платком', 'крепкая батрачка с мозолистыми руками'],
+  };
+  function settler(sid, r) {
+    const s = S(), Wd = W(), st = Wd.settlements[sid];
+    const arr = Sim.settAlive[sid];
+    const sex = r.chance(0.5) ? 'm' : 'f', age = r.int(18, 40);
+    const host = Sim.npc(arr[r.int(0, arr.length - 1)]);
+    const need = ['smith', 'farmer', 'fisher', 'miner', 'guard', 'baker', 'herbalist'].find((j) => (j === 'smith' ? st.b.smith : j === 'fisher' ? st.b.dock : j === 'miner' ? st.b.mine : j === 'guard' ? st.b.guard : true) && !Sim.jobCount(sid, j));
+    const job = need || r.pick(['farmer', 'laborer', 'farmer', 'weaver', 'laborer']);
+    const sur = N.surname(r);
+    const id = Sim.base + s.newNpc.length;
+    const n = { id, first: r.pick(sex === 'm' ? N.male : N.female), sur: sex === 'm' ? sur : N.femSur(sur), sex, born: s.time - age * YEAR, age, job, sett: sid, house: host ? host.house : -1, fam: [], friends: [], enemies: [], traits: r.sample(D.traitIds, 2), fear: r.int(0, D.fears.length - 1), habit: r.int(0, D.habits.length - 1), col: '#b8a888', look: r.pick(SETTLER_LOOK[sex]), lvl: 1 + Math.floor(age / 30), settler: 1 };
+    s.newNpc.push(n);
+    roomFor(id);
+    Sim.alive[id] = 1;
+    arr.push(id);
+    Sim.jobs[sid][job] = (Sim.jobs[sid][job] || 0) + 1;
+    Sim.st(id).j = job; // ремесло хранится в состоянии жителя — переживает сохранение
+  }
+  // облик родившихся в игре растёт вместе с ними: младенец → ребёнок → подросток → взрослый
+  const KID_LOOK = /^(младенец|ребёнок|подросток|девчушка|мальчишка)/;
+  Sim.growLook = function (n) {
+    if (!n || !n.born && n.born !== 0 || !KID_LOOK.test(n.look || 'ребёнок')) return;
+    const a = Sim.age(n.id), f = n.sex === 'f';
+    n.look = a < 2 ? 'младенец, завёрнутый в пелёнки' : a < 7 ? (f ? 'девчушка с растрёпанными косичками' : 'мальчишка с ободранными коленками')
+      : a < 13 ? 'ребёнок, ' + (f ? 'худенькая и быстрая' : 'вихрастый и шумный') : a < 18 ? 'подросток, ' + (f ? 'угловатая и смешливая' : 'нескладный, ломается голос')
+      : (f ? 'молодая женщина' : 'молодой мужчина') + ', выросш' + (f ? 'ая' : 'ий') + ' здесь же, на этих улицах';
+  };
   function recoverJobs(day) {
     const s = S(), Wd = W();
     const r = U.rng(Wd.seed, 'rec', day);
@@ -606,8 +652,25 @@
     }
   };
   Sim.setRuler = function (f, id) { const fd = S().fac[f]; fd.ruler = id; fd.interreg = 0; const cap = W().factions[f].capital; if (Sim.settOf(id) !== cap) Sim.moveNpc(id, cap); Sim.setJob(id, 'ruler'); };
+  // соседи по столицам: воевать можно только с ближними (как в прежнем малом мире, где соседями были все шестеро).
+  // В большом мире сто держав — без этого войны шли через полсвета, сотнями разом, и города пустели за полгода.
+  let NBF = null;
+  function facNear(Wd) {
+    if (NBF && NBF.W === Wd) return NBF.m;
+    const F = Wd.factions, m = F.map(() => new Set());
+    const cap = (f) => Wd.settlements[F[f].capital];
+    for (let a = 0; a < F.length; a++) {
+      const A = cap(a);
+      const near = F.map((_, b) => b).filter((b) => b !== a).sort((x, y) => { const X = cap(x), Y = cap(y); return (Math.abs(X.rx - A.rx) + Math.abs(X.ry - A.ry)) - (Math.abs(Y.rx - A.rx) + Math.abs(Y.ry - A.ry)); }).slice(0, 6);
+      for (const b of near) { m[a].add(b); m[b].add(a); }
+    }
+    NBF = { W: Wd, m };
+    return m;
+  }
+  Sim.facNear = (a, b) => facNear(W())[a].has(b);
   function factions(day) {
     const s = S(), Wd = W();
+    const NB = facNear(Wd);
     const r = U.rng(Wd.seed, 'fac', day);
     const F = Wd.factions;
     for (let a = 0; a < F.length; a++) {
@@ -630,7 +693,7 @@
         v = U.clamp(v, -100, 100);
         fa.rel[b] = fb.rel[a] = v;
         const war = fa.war[b] != null;
-        if (!war && v < -48 && r.chance(0.08)) {
+        if (!war && v < -48 && NB[a].has(b) && r.chance(0.08)) {
           fa.war[b] = fb.war[a] = s.time;
           fa.weary = fb.weary = 0;
           Sim.chron(F[a].name + ' и ' + F[b].name + ' начали войну.', { r: Wd.settlements[F[a].capital].region, k: 'war' });
@@ -660,9 +723,10 @@
     const sa = Sim.facStrength(att) * r.range(0.6, 1.4) * 0.35;
     const sd = (Sim.pop(target.id) * 0.3 + Sim.jobCount(target.id, 'guard') * 3 + 4) * r.range(0.6, 1.4) * (target.b.walls ? 1.8 : 1) * (target.type === 'capital' ? 1.6 : 1);
     s.fac[a].weary++; s.fac[b].weary++;
-    const kd = Sim.killPop(target.id, sa > sd ? r.range(0.04, 0.1) : r.range(0.01, 0.04), 'погиб(ла) в битве');
+    // бой уносит часть защитников, а не город целиком: бьются раз в шесть дней, и война длится месяцами
+    const kd = Sim.killPop(target.id, sa > sd ? r.range(0.02, 0.05) : r.range(0.005, 0.02), 'погиб(ла) в битве');
     const src = attS.length ? r.pick(attS) : null;
-    if (src) Sim.killPop(src.id, sa > sd ? r.range(0.005, 0.02) : r.range(0.02, 0.05), 'погиб(ла) на войне');
+    if (src) Sim.killPop(src.id, sa > sd ? r.range(0.003, 0.01) : r.range(0.01, 0.025), 'погиб(ла) на войне');
     s.sett[target.id].stock.food *= 0.8;
     if (E.Gm && E.Gm.onBattle) E.Gm.onBattle(target.id, att, def);
     if (sa > sd * 1.7) {

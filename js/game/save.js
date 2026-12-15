@@ -23,7 +23,7 @@
     }
     const names = E.N.male.concat(E.N.female);
     const ni = new Map(names.map((n, i) => [n, i]));
-    o.newNpc = S.newNpc.map((n) => [n.born, n.sett, ni.has(n.first) ? ni.get(n.first) : n.first, n.sur, n.sex === 'f' ? 1 : 0, n.house, n.fam, n.traits.map((t) => D.traitIds.indexOf(t)), n.fear, n.habit]);
+    o.newNpc = S.newNpc.map((n) => [n.born, n.sett, ni.has(n.first) ? ni.get(n.first) : n.first, n.sur, n.sex === 'f' ? 1 : 0, n.house, n.fam, n.traits.map((t) => D.traitIds.indexOf(t)), n.fear, n.habit, n.look]);
     const dcT = [], dci = new Map();
     o.npc = {};
     for (const id in S.npc) {
@@ -44,7 +44,7 @@
   }
   function unpackS(o, base) {
     const names = E.N.male.concat(E.N.female);
-    o.newNpc = (o.newNpc || []).map((a, i) => ({ id: base + i, born: a[0], sett: a[1], first: typeof a[2] === 'number' ? names[a[2]] : a[2], sur: a[3], sex: a[4] ? 'f' : 'm', house: a[5], fam: a[6], traits: (a[7] || []).map((t) => (typeof t === 'number' ? D.traitIds[t] : t)), fear: a[8], habit: a[9], age: 0, job: 'child', friends: [], enemies: [], col: '#d0c0b0', look: 'ребёнок', lvl: 1 }));
+    o.newNpc = (o.newNpc || []).map((a, i) => ({ id: base + i, born: a[0], sett: a[1], first: typeof a[2] === 'number' ? names[a[2]] : a[2], sur: a[3], sex: a[4] ? 'f' : 'm', house: a[5], fam: a[6], traits: (a[7] || []).map((t) => (typeof t === 'number' ? D.traitIds[t] : t)), fear: a[8], habit: a[9], age: 0, job: 'child', friends: [], enemies: [], col: '#d0c0b0', look: a[10] || 'ребёнок', lvl: 1 }));
     if (o.dcT) for (const id in o.npc) { const st = o.npc[id]; if (typeof st.dc === 'number') st.dc = o.dcT[st.dc]; }
     if (o.sett && o.sett.pk) {
       const P = o.sett;
